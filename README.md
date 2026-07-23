@@ -228,6 +228,16 @@ practical benefit with zero protocol risk.
 98 tests total, all passing. See README's "Setup" for how to set
 `DAW_MCP_PROFILE` when registering the server with an agent.
 
-See the plan doc's "Фазовая реализация" section for what's next (Ф7 —
-FL Studio backend: offline `.flp` generation + a vendored Flapi for live
-transport/mixer control).
+**Phase 7 (FL Studio) — deferred.** Investigated `PyFLP` (2.2.1, latest)
+hands-on: it's read/edit-existing-values only — inserting new notes,
+channels, or patterns has been an open roadmap item since v2.0.0a4 and was
+never shipped (confirmed by reading `Pattern.notes`, a getter-only
+iterator with no add/insert method, and by the project's own CHANGELOG).
+Flapi, the live MIDI-Controller-Scripting bridge, has been unmaintained
+since April 2024. Rather than gamble on hand-rolled `.flp` byte-hacking
+(real risk: silent file corruption, unverifiable without a live FL Studio
+install) or build on an abandoned bridge, FL Studio support is deferred —
+revisit if `PyFLP` ships write support or a better tool appears.
+
+See the plan doc's "Фазовая реализация" section for what's next (Ф8 — the
+project's own chat app, on top of the now-complete REAPER core).
