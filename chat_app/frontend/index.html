@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>daw-mcp</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f5f7;
+    --panel: #ffffff;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --accent: #0071e3;
+    --bubble-user: #0071e3;
+    --bubble-user-text: #ffffff;
+    --bubble-assistant: #eceef1;
+    --bubble-assistant-text: #1d1d1f;
+    --border: rgba(0, 0, 0, 0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0b0d;
+      --panel: #17171a;
+      --text: #f2f2f3;
+      --muted: #9a9aa0;
+      --bubble-assistant: #26262b;
+      --bubble-assistant-text: #f2f2f3;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+  }
+  .app {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  header h1 {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 0;
+  }
+  header span {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  #log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .msg {
+    max-width: 78%;
+    padding: 10px 14px;
+    border-radius: 18px;
+    line-height: 1.45;
+    font-size: 15px;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--bubble-user);
+    color: var(--bubble-user-text);
+    border-bottom-right-radius: 4px;
+  }
+  .msg.assistant {
+    align-self: flex-start;
+    background: var(--bubble-assistant);
+    color: var(--bubble-assistant-text);
+    border-bottom-left-radius: 4px;
+  }
+  .msg.tool {
+    align-self: flex-start;
+    background: transparent;
+    border: 1px dashed var(--border);
+    color: var(--muted);
+    font-size: 13px;
+    padding: 6px 12px;
+  }
+  .msg.error {
+    align-self: flex-start;
+    background: #3a1414;
+    color: #ff8a8a;
+  }
+  form {
+    display: flex;
+    gap: 10px;
+    padding: 14px 20px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+  }
+  textarea {
+    flex: 1;
+    resize: none;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 14px;
+    font: inherit;
+    font-size: 15px;
+    background: var(--bg);
+    color: var(--text);
+    max-height: 140px;
+  }
+  textarea:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  button {
+    border: none;
+    border-radius: 14px;
+    padding: 0 20px;
+    background: var(--accent);
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>daw-mcp</h1>
+    <span id="status">connecting…</span>
+  </header>
+  <div id="log"></div>
+  <form id="form">
+    <textarea id="input" rows="1" placeholder="Make a house track at 124 bpm in F minor…"></textarea>
+    <button id="send" type="submit">Send</button>
+  </form>
+</div>
+<script>
+  const log = document.getElementById("log");
+  const form = document.getElementById("form");
+  const input = document.getElementById("input");
+  const sendBtn = document.getElementById("send");
+  const status = document.getElementById("status");
+
+  function addMessage(text, cls) {
+    const el = document.createElement("div");
+    el.className = "msg " + cls;
+    el.textContent = text;
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+    return el;
+  }
+
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const ws = new WebSocket(`${proto}//${location.host}/ws`);
+
+  ws.onopen = () => { status.textContent = "connected"; };
+  ws.onclose = () => { status.textContent = "disconnected"; sendBtn.disabled = true; };
+  ws.onerror = () => { status.textContent = "connection error"; };
+
+  let currentAssistantBubble = null;
+
+  ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    if (data.type === "text") {
+      if (!currentAssistantBubble) {
+        currentAssistantBubble = addMessage("", "assistant");
+      }
+      currentAssistantBubble.textContent += data.text;
+    } else if (data.type === "tool_call") {
+      currentAssistantBubble = null;
+      addMessage(`using ${data.name}(${JSON.stringify(data.input)})`, "tool");
+    } else if (data.type === "refusal") {
+      currentAssistantBubble = null;
+      addMessage("The agent declined this request.", "error");
+    }
+    log.scrollTop = log.scrollHeight;
+  };
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text || ws.readyState !== WebSocket.OPEN) return;
+    addMessage(text, "user");
+    currentAssistantBubble = null;
+    ws.send(JSON.stringify({ text }));
+    input.value = "";
+    input.style.height = "auto";
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  input.addEventListener("input", () => {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 140) + "px";
+  });
+</script>
+</body>
+</html>

@@ -87,6 +87,17 @@ below.
 
 Ask any connected agent to call the `ping` tool. Expect: `"pong from daw-mcp"`.
 
+### 5. (Optional) Run the chat app instead of an external agent
+
+```bash
+<path-to-venv>/bin/pip install -e ".[chat]"
+export ANTHROPIC_API_KEY=...   # or `ant auth login`
+<path-to-venv>/bin/uvicorn chat_app.backend.server:app --reload
+```
+
+Open `http://localhost:8000`. See "Status" below (Phase 8) for what this
+does and its current limitations.
+
 ## Performance: keep the venv off `/mnt/c` under WSL
 
 This project's own dev environment is WSL with the project at
@@ -239,5 +250,41 @@ since April 2024. Rather than gamble on hand-rolled `.flp` byte-hacking
 install) or build on an abandoned bridge, FL Studio support is deferred —
 revisit if `PyFLP` ships write support or a better tool appears.
 
-See the plan doc's "Фазовая реализация" section for what's next (Ф8 — the
-project's own chat app, on top of the now-complete REAPER core).
+**Phase 8** — the project's own chat app (`chat_app/`), so you don't need
+Claude Code/Desktop/Codex/OpenCode to use this at all. Backend
+(`chat_app/backend/agent.py`): a `DawProducerAgent` that spawns the same
+`daw-mcp` server as a subprocess and drives it via the Anthropic Python
+SDK's beta **Tool Runner** + its MCP conversion helper
+(`anthropic.lib.tools.mcp.async_mcp_tool`) — no hand-rolled MCP client or
+tool-use loop. Model defaults to `claude-opus-4-8`; the system prompt is
+cache-annotated (`cache_control: {"type": "ephemeral"}`) since it's
+identical on every turn. `chat_app/backend/server.py` is a small FastAPI
+app exposing this over a WebSocket, serving `chat_app/frontend/` (a
+single-file HTML/JS chat UI) as static files.
+
+**Message-history design note:** the Tool Runner does *not* mutate the
+`messages` list you pass in (it copies it at construction) — multi-turn
+continuity is reconstructed manually in `agent.py`, mirroring the SDK's own
+documented `pause_turn` recovery pattern (append each yielded message, then
+`await runner.generate_tool_call_response()`).
+
+**Honesty check:** no `ANTHROPIC_API_KEY` or `ant` CLI profile was
+available in this dev environment, so **the actual Anthropic API
+integration has never been exercised live** — only against verified SDK
+*source* (`tool_runner`'s real keyword signature, and confirming
+`generate_tool_call_response` is an `async def` by reading
+`anthropic/lib/tools/_beta_runner.py` directly) and a mocked client in
+`tests/test_chat_agent.py`. Set `ANTHROPIC_API_KEY` and run
+`uvicorn chat_app.backend.server:app --reload` to try it for real — that
+first live run is also when the frontend gets its actual design-polish
+pass (per the user's ask for `frontend-design`/Apple-style inspiration);
+the current UI is a functional-but-plain v0 since visual quality can't be
+judged without seeing it rendered.
+
+`pip install -e ".[chat]"` to get the extra dependencies
+(`anthropic[mcp]`, `fastapi`, `uvicorn`) — kept optional so agent-only users
+of `daw-mcp` don't need them. 103 tests total.
+
+This was the last planned phase (Ф7/FL Studio is deferred — see above). See
+the plan doc for the full history and the running list of
+VERIFY-ON-FIRST-LIVE-RUN items across every phase.
