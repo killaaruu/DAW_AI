@@ -7,189 +7,355 @@
 <style>
   :root {
     color-scheme: light dark;
-    --bg: #f5f5f7;
+    --bg: #f2f1ee;
+    --bg-grad: radial-gradient(1200px 600px at 50% -10%, #ffffff 0%, #f2f1ee 55%);
     --panel: #ffffff;
-    --text: #1d1d1f;
-    --muted: #6e6e73;
-    --accent: #0071e3;
-    --bubble-user: #0071e3;
-    --bubble-user-text: #ffffff;
-    --bubble-assistant: #eceef1;
-    --bubble-assistant-text: #1d1d1f;
-    --border: rgba(0, 0, 0, 0.08);
+    --text: #1c1c1e;
+    --muted: #86868b;
+    --accent: #5e5ce6;
+    --accent-2: #7a78ea;
+    --bubble-assistant: #ffffff;
+    --bubble-assistant-border: rgba(0, 0, 0, 0.06);
+    --border: rgba(0, 0, 0, 0.07);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.05);
+    --chip-bg: rgba(94, 92, 230, 0.08);
+    --chip-text: #5e5ce6;
+    --error-bg: #fdecec;
+    --error-text: #c62828;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0b0b0d;
-      --panel: #17171a;
+      --bg: #0e0e10;
+      --bg-grad: radial-gradient(1200px 600px at 50% -10%, #1c1c20 0%, #0e0e10 55%);
+      --panel: #1a1a1d;
       --text: #f2f2f3;
-      --muted: #9a9aa0;
-      --bubble-assistant: #26262b;
-      --bubble-assistant-text: #f2f2f3;
+      --muted: #8e8e93;
+      --accent: #7d7aff;
+      --accent-2: #9997ff;
+      --bubble-assistant: #1e1e22;
+      --bubble-assistant-border: rgba(255, 255, 255, 0.08);
       --border: rgba(255, 255, 255, 0.08);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+      --chip-bg: rgba(125, 122, 255, 0.14);
+      --chip-text: #b3b1ff;
+      --error-bg: #3a1a1a;
+      --error-text: #ff8a8a;
     }
   }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
     margin: 0;
-    min-height: 100vh;
-    background: var(--bg);
+    background: var(--bg-grad), var(--bg);
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
     display: flex;
     justify-content: center;
   }
   .app {
     width: 100%;
-    max-width: 720px;
+    max-width: 760px;
     display: flex;
     flex-direction: column;
     height: 100vh;
   }
+
+  /* ---------- header ---------- */
   header {
-    padding: 18px 20px 14px;
-    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    padding: 16px 22px;
     display: flex;
-    align-items: baseline;
-    gap: 10px;
+    align-items: center;
+    gap: 11px;
   }
+  .mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: linear-gradient(155deg, var(--accent-2), var(--accent));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(94, 92, 230, 0.35);
+    flex-shrink: 0;
+  }
+  .mark svg { width: 16px; height: 16px; }
   header h1 {
-    font-size: 17px;
-    font-weight: 600;
+    font-size: 15.5px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
     margin: 0;
   }
-  header span {
-    font-size: 13px;
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
     color: var(--muted);
+    margin-left: auto;
   }
+  .status .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #b9b9bd;
+    transition: background 0.25s;
+  }
+  .status.connected .dot { background: #34c759; box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.15); }
+  .status.error .dot { background: #ff453a; }
+
+  /* ---------- log ---------- */
   #log {
     flex: 1;
     overflow-y: auto;
-    padding: 20px;
+    padding: 12px 20px 20px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
   }
-  .msg {
-    max-width: 78%;
+
+  .empty-state {
+    margin: auto;
+    text-align: center;
+    max-width: 380px;
+    color: var(--muted);
+  }
+  .empty-state .mark {
+    width: 46px; height: 46px; border-radius: 14px; margin: 0 auto 18px;
+  }
+  .empty-state .mark svg { width: 24px; height: 24px; }
+  .empty-state h2 {
+    font-size: 17px;
+    font-weight: 650;
+    color: var(--text);
+    margin: 0 0 6px;
+    letter-spacing: -0.01em;
+  }
+  .empty-state p {
+    font-size: 13.5px;
+    line-height: 1.5;
+    margin: 0 0 18px;
+  }
+  .suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .suggestion {
+    text-align: left;
     padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    font-size: 13.5px;
+    color: var(--text);
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+  .suggestion:hover { transform: translateY(-1px); border-color: var(--accent); }
+
+  .row {
+    display: flex;
+    animation: rise 0.22s ease both;
+  }
+  .row.user { justify-content: flex-end; }
+  .row.assistant, .row.tool, .row.error { justify-content: flex-start; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg {
+    max-width: 76%;
+    padding: 11px 15px;
     border-radius: 18px;
-    line-height: 1.45;
-    font-size: 15px;
+    line-height: 1.48;
+    font-size: 14.5px;
     white-space: pre-wrap;
     word-wrap: break-word;
   }
   .msg.user {
-    align-self: flex-end;
-    background: var(--bubble-user);
-    color: var(--bubble-user-text);
-    border-bottom-right-radius: 4px;
+    background: linear-gradient(155deg, var(--accent-2), var(--accent));
+    color: #fff;
+    border-bottom-right-radius: 5px;
+    box-shadow: 0 2px 8px rgba(94, 92, 230, 0.28);
   }
   .msg.assistant {
-    align-self: flex-start;
     background: var(--bubble-assistant);
-    color: var(--bubble-assistant-text);
-    border-bottom-left-radius: 4px;
+    border: 1px solid var(--bubble-assistant-border);
+    color: var(--text);
+    border-bottom-left-radius: 5px;
+    box-shadow: var(--shadow);
   }
   .msg.tool {
-    align-self: flex-start;
-    background: transparent;
-    border: 1px dashed var(--border);
-    color: var(--muted);
-    font-size: 13px;
-    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--chip-bg);
+    color: var(--chip-text);
+    font-size: 12.5px;
+    font-weight: 550;
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
   }
+  .msg.tool::before {
+    content: "";
+    width: 6px; height: 6px; border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
   .msg.error {
-    align-self: flex-start;
-    background: #3a1414;
-    color: #ff8a8a;
+    background: var(--error-bg);
+    color: var(--error-text);
+    border-bottom-left-radius: 5px;
+  }
+
+  /* ---------- composer ---------- */
+  .composer {
+    flex-shrink: 0;
+    padding: 10px 20px 22px;
   }
   form {
     display: flex;
-    gap: 10px;
-    padding: 14px 20px 20px;
-    border-top: 1px solid var(--border);
+    align-items: flex-end;
+    gap: 8px;
     background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 7px 7px 7px 16px;
+    box-shadow: var(--shadow);
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  form:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(94, 92, 230, 0.14), var(--shadow);
   }
   textarea {
     flex: 1;
     resize: none;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 10px 14px;
-    font: inherit;
-    font-size: 15px;
-    background: var(--bg);
+    border: none;
+    background: transparent;
     color: var(--text);
+    font: inherit;
+    font-size: 14.5px;
+    padding: 7px 0;
     max-height: 140px;
   }
-  textarea:focus {
-    outline: 2px solid var(--accent);
-    outline-offset: -1px;
-  }
+  textarea:focus { outline: none; }
+  textarea::placeholder { color: var(--muted); }
   button {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
     border: none;
-    border-radius: 14px;
-    padding: 0 20px;
-    background: var(--accent);
+    border-radius: 50%;
+    background: linear-gradient(155deg, var(--accent-2), var(--accent));
     color: white;
-    font-size: 15px;
-    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
+    transition: transform 0.1s ease, opacity 0.15s ease;
   }
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
+  button:hover:not(:disabled) { transform: scale(1.05); }
+  button:active:not(:disabled) { transform: scale(0.95); }
+  button:disabled { opacity: 0.35; cursor: default; }
+  button svg { width: 15px; height: 15px; }
+
+  #log::-webkit-scrollbar { width: 8px; }
+  #log::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.12); border-radius: 8px; }
+  @media (prefers-color-scheme: dark) {
+    #log::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); }
   }
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <h1>daw-mcp</h1>
-    <span id="status">connecting…</span>
+    <div class="mark"><svg viewBox="0 0 24 24">
+        <rect x="2.5" y="13" width="3.4" height="7.5" rx="1.7" fill="white"/>
+        <rect x="10.3" y="7.5" width="3.4" height="13" rx="1.7" fill="white"/>
+        <rect x="18.1" y="3" width="3.4" height="17.5" rx="1.7" fill="white"/>
+      </svg></div>
+    <h1>daw&#8209;mcp</h1>
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">connecting…</span></div>
   </header>
-  <div id="log"></div>
-  <form id="form">
-    <textarea id="input" rows="1" placeholder="Make a house track at 124 bpm in F minor…"></textarea>
-    <button id="send" type="submit">Send</button>
-  </form>
+
+  <div id="log">
+    <div class="empty-state" id="emptyState">
+      <div class="mark"><svg viewBox="0 0 24 24">
+        <rect x="2.5" y="13" width="3.4" height="7.5" rx="1.7" fill="white"/>
+        <rect x="10.3" y="7.5" width="3.4" height="13" rx="1.7" fill="white"/>
+        <rect x="18.1" y="3" width="3.4" height="17.5" rx="1.7" fill="white"/>
+      </svg></div>
+      <h2>Let's make something</h2>
+      <p>Tell me the vibe, key, or BPM — I'll build the arrangement, dial in plugins, and mix it in REAPER.</p>
+      <div class="suggestions">
+        <div class="suggestion" data-text="Make a house track at 124 bpm in F minor">Make a house track at 124 bpm in F minor</div>
+        <div class="suggestion" data-text="Write a 4-chord progression and add a rolling bassline">Write a 4-chord progression and add a rolling bassline</div>
+        <div class="suggestion" data-text="Add a Pro-Q cut on the low end of the bass">Add a Pro-Q cut on the low end of the bass</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="composer">
+    <form id="form">
+      <textarea id="input" rows="1" placeholder="Message daw-mcp…"></textarea>
+      <button id="send" type="submit" aria-label="Send">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </form>
+  </div>
 </div>
 <script>
   const log = document.getElementById("log");
+  const emptyState = document.getElementById("emptyState");
   const form = document.getElementById("form");
   const input = document.getElementById("input");
   const sendBtn = document.getElementById("send");
-  const status = document.getElementById("status");
+  const statusEl = document.getElementById("status");
+  const statusText = document.getElementById("statusText");
+
+  function setStatus(text, cls) {
+    statusText.textContent = text;
+    statusEl.className = "status" + (cls ? " " + cls : "");
+  }
 
   function addMessage(text, cls) {
-    const el = document.createElement("div");
-    el.className = "msg " + cls;
-    el.textContent = text;
-    log.appendChild(el);
+    emptyState.style.display = "none";
+    const row = document.createElement("div");
+    row.className = "row " + cls;
+    const bubble = document.createElement("div");
+    bubble.className = "msg " + cls;
+    bubble.textContent = text;
+    row.appendChild(bubble);
+    log.appendChild(row);
     log.scrollTop = log.scrollHeight;
-    return el;
+    return bubble;
   }
 
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const ws = new WebSocket(`${proto}//${location.host}/ws`);
 
-  ws.onopen = () => { status.textContent = "connected"; };
-  ws.onclose = () => { status.textContent = "disconnected"; sendBtn.disabled = true; };
-  ws.onerror = () => { status.textContent = "connection error"; };
+  ws.onopen = () => setStatus("online", "connected");
+  ws.onclose = () => { setStatus("offline", "error"); sendBtn.disabled = true; };
+  ws.onerror = () => setStatus("connection error", "error");
 
   let currentAssistantBubble = null;
 
   ws.onmessage = (event) => {
     const data = JSON.parse(event.data);
     if (data.type === "text") {
-      if (!currentAssistantBubble) {
-        currentAssistantBubble = addMessage("", "assistant");
-      }
+      if (!currentAssistantBubble) currentAssistantBubble = addMessage("", "assistant");
       currentAssistantBubble.textContent += data.text;
     } else if (data.type === "tool_call") {
       currentAssistantBubble = null;
-      addMessage(`using ${data.name}(${JSON.stringify(data.input)})`, "tool");
+      addMessage(`${data.name}(${JSON.stringify(data.input)})`, "tool");
     } else if (data.type === "refusal") {
       currentAssistantBubble = null;
       addMessage("The agent declined this request.", "error");
@@ -197,15 +363,22 @@
     log.scrollTop = log.scrollHeight;
   };
 
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const text = input.value.trim();
+  function submitText(text) {
     if (!text || ws.readyState !== WebSocket.OPEN) return;
     addMessage(text, "user");
     currentAssistantBubble = null;
     ws.send(JSON.stringify({ text }));
     input.value = "";
     input.style.height = "auto";
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitText(input.value.trim());
+  });
+
+  document.querySelectorAll(".suggestion").forEach((el) => {
+    el.addEventListener("click", () => submitText(el.dataset.text));
   });
 
   input.addEventListener("keydown", (e) => {
