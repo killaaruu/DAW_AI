@@ -70,6 +70,51 @@ mcp = FastMCP(
     ),
 )
 
+# --- Token economy: tool profiles ------------------------------------------
+#
+# A session that only composes (no plugin-inventory or chain-snapshot work)
+# shouldn't have to pay the context cost of ALL 25 tool schemas. Genuine
+# runtime add/remove of MCP tools mid-session was investigated and rejected:
+# FastMCP's add_tool/remove_tool exist, but neither this SDK version nor its
+# ToolManager sends a `tools/list_changed` notification, so a connected
+# client has no reliable way to learn new tools appeared without
+# reconnecting — implementing that would need constructing raw MCP protocol
+# notifications against an unverified client-support assumption. Instead,
+# the active profile set is resolved ONCE at process startup (before any
+# client connects) from the DAW_MCP_PROFILE env var — zero protocol risk,
+# same effect for the common case (an agent/user picks a profile up front).
+_ALL_PROFILES = {"core", "compose", "plugins", "chains"}
+
+
+def _resolve_active_profiles() -> set[str]:
+    raw = os.environ.get("DAW_MCP_PROFILE", "full").strip().lower()
+    if raw in ("", "full", "all"):
+        return set(_ALL_PROFILES)
+    requested = {p.strip() for p in raw.split(",") if p.strip()}
+    unknown = requested - _ALL_PROFILES
+    if unknown:
+        raise ValueError(
+            f"Unknown DAW_MCP_PROFILE entries: {sorted(unknown)}. Valid: {sorted(_ALL_PROFILES)}"
+        )
+    return requested | {"core"}  # core (basic DAW control) is always active
+
+
+_ACTIVE_PROFILES = _resolve_active_profiles()
+
+
+def _tool(profile: str):
+    """Like @mcp.tool(), but only actually registers the function if
+    `profile` is in the active set — see the token-economy note above.
+    """
+
+    def decorator(fn):
+        if profile in _ACTIVE_PROFILES:
+            return mcp.tool()(fn)
+        return fn
+
+    return decorator
+
+
 # Lazily constructed so importing this module (e.g. for tests) never touches
 # reapy/REAPER.
 _backend: ReaperBackend | None = None
@@ -84,13 +129,26 @@ def _get_backend() -> ReaperBackend:
     return _backend
 
 
-@mcp.tool()
+@_tool("core")
 def ping() -> str:
     """Health check — confirms the daw-mcp server is reachable from this agent."""
     return "pong from daw-mcp"
 
 
-@mcp.tool()
+@_tool("core")
+def list_active_profiles() -> dict[str, Any]:
+    """Which tool profiles this server instance registered (set via the
+    DAW_MCP_PROFILE env var at startup — "core" is always active; "full"/
+    unset activates every profile). Profiles: "compose" (chord/bassline/
+    drum generation, MIDI export), "plugins" (installed-plugin inventory),
+    "chains" (plugin/FX-chain state snapshots). Not in the active set?
+    Those tools simply aren't registered on this server instance — restart
+    it with a wider DAW_MCP_PROFILE to get them.
+    """
+    return {"active": sorted(_ACTIVE_PROFILES), "available": sorted(_ALL_PROFILES)}
+
+
+@_tool("core")
 def create_project(
     name: str = "", bpm: float = 120.0, time_sig_num: int = 4, time_sig_den: int = 4
 ) -> dict[str, Any]:
@@ -104,14 +162,14 @@ def create_project(
     return _get_backend().create_project(command)
 
 
-@mcp.tool()
+@_tool("core")
 def add_track(name: str, kind: str = "audio") -> dict[str, Any]:
     """Add a track to the project. kind: "audio" | "midi" | "bus"."""
     command = cmd.AddTrack(name=name, kind=kind)
     return _get_backend().add_track(command)
 
 
-@mcp.tool()
+@_tool("core")
 def load_plugin(track: str, plugin_name: str, as_instrument: bool = False) -> dict[str, Any]:
     """Load a VST/AU plugin by name onto a track (track = name or index).
 
@@ -122,7 +180,7 @@ def load_plugin(track: str, plugin_name: str, as_instrument: bool = False) -> di
     return _get_backend().load_plugin(command)
 
 
-@mcp.tool()
+@_tool("core")
 def set_plugin_param(
     track: str, fx_ident: str, param: str, value: float, value_kind: str = "semantic"
 ) -> dict[str, Any]:
@@ -141,7 +199,7 @@ def set_plugin_param(
     return _get_backend().set_plugin_param(command)
 
 
-@mcp.tool()
+@_tool("core")
 def set_plugin_param_target(
     track: str, fx_ident: str, semantic_name: str, target_value: float
 ) -> dict[str, Any]:
@@ -164,7 +222,7 @@ def set_plugin_param_target(
     )
 
 
-@mcp.tool()
+@_tool("core")
 def write_notes(track: str, notes: list[dict[str, Any]]) -> dict[str, Any]:
     """Write MIDI notes to a track's first item (creating one if needed).
 
@@ -185,7 +243,7 @@ def write_notes(track: str, notes: list[dict[str, Any]]) -> dict[str, Any]:
     return _get_backend().write_notes(command)
 
 
-@mcp.tool()
+@_tool("core")
 def read_notes(
     track: str, start_beat: float | None = None, end_beat: float | None = None
 ) -> dict[str, Any]:
@@ -194,7 +252,7 @@ def read_notes(
     return _get_backend().read_notes(command)
 
 
-@mcp.tool()
+@_tool("core")
 def set_eq(track: str, bands: list[dict[str, Any]]) -> dict[str, Any]:
     """Set a basic parametric EQ (ReaEQ) on a track.
 
@@ -214,7 +272,7 @@ def set_eq(track: str, bands: list[dict[str, Any]]) -> dict[str, Any]:
     return _get_backend().set_eq(command)
 
 
-@mcp.tool()
+@_tool("core")
 def render(
     output_path: str, start_beat: float | None = None, end_beat: float | None = None
 ) -> dict[str, Any]:
@@ -223,7 +281,7 @@ def render(
     return _get_backend().render(command)
 
 
-@mcp.tool()
+@_tool("compose")
 def compose_progression(
     track: str,
     tonic: str,
@@ -252,7 +310,7 @@ def compose_progression(
     return result
 
 
-@mcp.tool()
+@_tool("compose")
 def compose_bassline(
     track: str,
     tonic: str,
@@ -279,7 +337,7 @@ def compose_bassline(
     return _get_backend().write_notes(cmd.WriteNotes(track=track, notes=notes))
 
 
-@mcp.tool()
+@_tool("compose")
 def compose_drums(track: str, pattern_role: str, bars: int = 4) -> dict[str, Any]:
     """Generate a genre drum pattern (see list_drum_patterns) and write it
     to a track, using the General MIDI drum map.
@@ -288,13 +346,13 @@ def compose_drums(track: str, pattern_role: str, bars: int = 4) -> dict[str, Any
     return _get_backend().write_notes(cmd.WriteNotes(track=track, notes=notes))
 
 
-@mcp.tool()
+@_tool("compose")
 def list_drum_patterns() -> list[str]:
     """List available pattern_role values for compose_drums."""
     return drums.available_patterns()
 
 
-@mcp.tool()
+@_tool("compose")
 def export_midi(
     output_path: str,
     bpm: float,
@@ -331,7 +389,7 @@ def export_midi(
     return {"output_path": output_path, "n_parts": len(score_parts)}
 
 
-@mcp.tool()
+@_tool("plugins")
 def refresh_plugin_catalog() -> dict[str, Any]:
     """Scan every plugin REAPER has installed/recognized and cache it
     locally (see Ядро D). Slow-ish — only needed once per machine, or after
@@ -341,7 +399,7 @@ def refresh_plugin_catalog() -> dict[str, Any]:
     return {"n_plugins": len(entries)}
 
 
-@mcp.tool()
+@_tool("plugins")
 def list_installed_plugins() -> list[str]:
     """List installed plugin names from the cached inventory (see
     refresh_plugin_catalog). Empty until refresh_plugin_catalog has run at
@@ -350,7 +408,7 @@ def list_installed_plugins() -> list[str]:
     return [e.name for e in plugin_catalog.load_catalog(_CATALOG_PATH)]
 
 
-@mcp.tool()
+@_tool("plugins")
 def suggest_plugin_for_role(category: str) -> dict[str, Any]:
     """Suggest which installed plugin to use for a musical role — never
     proposes a plugin that isn't actually installed. Falls back to a
@@ -369,7 +427,7 @@ def suggest_plugin_for_role(category: str) -> dict[str, Any]:
     }
 
 
-@mcp.tool()
+@_tool("compose")
 def write_notes_with_articulation(
     track: str,
     notes: list[dict[str, Any]],
@@ -408,7 +466,7 @@ def write_notes_with_articulation(
     return _get_backend().write_notes(cmd.WriteNotes(track=track, notes=notes_with_switch))
 
 
-@mcp.tool()
+@_tool("chains")
 def save_plugin_snapshot(track: str, fx_ident: str, name: str) -> dict[str, Any]:
     """Capture a plugin's full internal state (patch/library/preset — not
     just its host-visible params) under a reusable name (Ядро C). This is
@@ -422,7 +480,7 @@ def save_plugin_snapshot(track: str, fx_ident: str, name: str) -> dict[str, Any]
     return {"name": name, "fx_name": snapshot.fx_name}
 
 
-@mcp.tool()
+@_tool("chains")
 def restore_plugin_snapshot(track: str, fx_ident: str, name: str) -> dict[str, Any]:
     """Restore a previously saved plugin snapshot onto a plugin instance —
     refuses if it's not the same plugin (see can_restore in the plan).
@@ -433,7 +491,7 @@ def restore_plugin_snapshot(track: str, fx_ident: str, name: str) -> dict[str, A
     return _get_backend().restore_fx(track=track, fx_ident=fx_ident, snapshot=chain.fx_snapshots[0])
 
 
-@mcp.tool()
+@_tool("chains")
 def save_chain_snapshot(track: str, name: str) -> dict[str, Any]:
     """Capture EVERY plugin on a track as one named, reusable chain."""
     chain = _get_backend().snapshot_chain(track=track, name=name)
@@ -441,7 +499,7 @@ def save_chain_snapshot(track: str, name: str) -> dict[str, Any]:
     return {"name": name, "n_plugins": len(chain.fx_snapshots)}
 
 
-@mcp.tool()
+@_tool("chains")
 def restore_chain_snapshot(track: str, name: str) -> dict[str, Any]:
     """Restore a named chain onto a track's EXISTING plugins, matched
     position-by-position — load the same plugins in the same order onto
@@ -453,13 +511,13 @@ def restore_chain_snapshot(track: str, name: str) -> dict[str, Any]:
     return _get_backend().restore_chain(track=track, chain=chain)
 
 
-@mcp.tool()
+@_tool("chains")
 def list_snapshots() -> list[str]:
     """List names of all saved plugin/chain snapshots."""
     return sorted(chain_store.load_all_chains(_CHAIN_STORE_PATH))
 
 
-@mcp.tool()
+@_tool("chains")
 def delete_snapshot(name: str) -> dict[str, Any]:
     """Delete a saved plugin/chain snapshot by name."""
     deleted = chain_store.delete_chain(name, _CHAIN_STORE_PATH)

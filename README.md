@@ -77,6 +77,12 @@ claude mcp add daw -- <path-to-venv>/bin/python -m daw_mcp.server
 
 **OpenCode** — add to its MCP server config using the same command/args.
 
+**Optional: limit which tools load** by setting `DAW_MCP_PROFILE` in the
+server's environment (e.g. `DAW_MCP_PROFILE=core,compose` for a
+composition-only session — `claude mcp add daw --env DAW_MCP_PROFILE=core,compose -- ...`).
+Unset or `full` registers everything (the default). See "Token economy"
+below.
+
 ### 4. Verify
 
 Ask any connected agent to call the `ping` tool. Expect: `"pong from daw-mcp"`.
@@ -107,11 +113,12 @@ absolute terms — hence: **put the venv on native storage** (Setup step 1).
 
 ## Token economy
 
-`daw-mcp` exposes a compact ~30-40 tool DSL (not a raw 600+ ReaScript dump),
-loads tool profiles lazily, and returns compressed deltas instead of full
-track/FX dumps. For terminal-heavy agent work alongside this project, install
-[`rtk`](https://github.com/rtk-ai/rtk) (`rtk init -g`) to cut bash-output
-tokens 60-90%.
+`daw-mcp` exposes a compact ~25 tool DSL (not a raw 600+ ReaScript dump),
+lets you register only the tool profiles a session needs via
+`DAW_MCP_PROFILE` (see Setup step 3), and returns compressed summaries
+instead of full track/FX dumps. For terminal-heavy agent work alongside
+this project, install [`rtk`](https://github.com/rtk-ai/rtk) (`rtk init -g`)
+to cut bash-output tokens 60-90%.
 
 ## Status
 
@@ -200,5 +207,27 @@ already works on a freshly-restored plugin exactly as it would on any other
 loaded instance, so restoring and semantically tweaking compose for free.
 92 tests total (20 new), all passing in ~9s from the native venv.
 
-See the plan doc's "Фазовая реализация" section for what's next (Ф6 —
-token-economy pass: tool profiles, compressed responses, `rtk`).
+**Phase 6** — token economy. Most of it was already in place by construction
+(a ~25-tool DSL, not a raw ReaScript dump; compact summary returns, never
+full track/FX state; lazy imports; a native venv). The new piece: **tool
+profiles** via a `DAW_MCP_PROFILE` env var (`core` | `compose` | `plugins`
+| `chains`, comma-separated, or `full`/unset for everything — `core` is
+always included), resolved once at server startup, so a session that only
+composes can skip the context cost of chain-snapshot/plugin-inventory tool
+schemas entirely. New meta-tool: `list_active_profiles`.
+
+Genuine *runtime* dynamic tool add/remove was investigated and rejected:
+FastMCP exposes `add_tool`/`remove_tool`, but neither it nor its
+`ToolManager` sends an MCP `tools/list_changed` notification, so a
+connected client has no confirmed way to learn new tools appeared without
+reconnecting — building that would mean hand-constructing raw protocol
+notifications against an unverified client-support assumption. Resolving
+the profile at process startup (before any client connects) gets the same
+practical benefit with zero protocol risk.
+
+98 tests total, all passing. See README's "Setup" for how to set
+`DAW_MCP_PROFILE` when registering the server with an agent.
+
+See the plan doc's "Фазовая реализация" section for what's next (Ф7 —
+FL Studio backend: offline `.flp` generation + a vendored Flapi for live
+transport/mixer control).
