@@ -1,0 +1,28 @@
+[project]
+name = "daw-mcp"
+version = "0.1.0"
+description = "MCP server that lets an AI agent act as a music producer/songwriter inside REAPER (and FL Studio) — compose, control plugins, mix, render."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp>=1.2.0",
+    "python-reapy>=0.10.0",
+    "music21>=9.1.0",
+    "mido>=1.3.0",
+    "pyflp>=2.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+daw-mcp = "daw_mcp.server:main"
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["daw_mcp*"]
