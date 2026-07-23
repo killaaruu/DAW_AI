@@ -275,11 +275,21 @@ integration has never been exercised live** — only against verified SDK
 `generate_tool_call_response` is an `async def` by reading
 `anthropic/lib/tools/_beta_runner.py` directly) and a mocked client in
 `tests/test_chat_agent.py`. Set `ANTHROPIC_API_KEY` and run
-`uvicorn chat_app.backend.server:app --reload` to try it for real — that
-first live run is also when the frontend gets its actual design-polish
-pass (per the user's ask for `frontend-design`/Apple-style inspiration);
-the current UI is a functional-but-plain v0 since visual quality can't be
-judged without seeing it rendered.
+`uvicorn chat_app.backend.server:app --reload` to try the conversation
+flow for real.
+
+**The frontend, however, has been visually verified**, not designed blind:
+no Chrome DevTools/Playwright MCP was connected in this session, but
+`playwright` installs as a plain pip package and headless Chromium ran
+without needing the `--with-deps` system libraries (confirmed directly —
+`--with-deps` itself failed, needing sudo, so the plain browser install was
+tested before trusting it). That let the real running app get screenshotted
+and iterated on (an EQ-bars mark, an empty state with example prompts,
+gradient/soft-shadow message bubbles, pill-shaped tool-call chips, a
+floating composer, checked in both light and dark) — including catching
+and fixing a first-attempt icon that rendered as an unrecognizable blob
+before the fix was visible. Still a v0 relative to real usage (no live
+conversations run through it yet), but not a guess.
 
 `pip install -e ".[chat]"` to get the extra dependencies
 (`anthropic[mcp]`, `fastapi`, `uvicorn`) — kept optional so agent-only users
