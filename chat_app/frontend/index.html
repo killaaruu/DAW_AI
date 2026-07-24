@@ -188,6 +188,50 @@
     color: var(--text);
     border-bottom-left-radius: 5px;
     box-shadow: var(--shadow);
+    white-space: normal;
+  }
+  .msg.assistant pre {
+    background: rgba(127, 127, 127, 0.08);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    overflow-x: auto;
+    margin: 8px 0;
+  }
+  .msg.assistant code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.9em;
+  }
+  .msg.assistant :not(pre) > code {
+    background: rgba(127, 127, 127, 0.12);
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+  .msg.assistant ul {
+    margin: 6px 0;
+    padding-left: 20px;
+  }
+  .msg.assistant li {
+    margin: 2px 0;
+  }
+  .msg.typing {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 14px 17px;
+  }
+  .msg.typing .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    animation: typingBounce 1.1s ease-in-out infinite;
+  }
+  .msg.typing .dot:nth-child(2) { animation-delay: 0.15s; }
+  .msg.typing .dot:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes typingBounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+    30% { transform: translateY(-4px); opacity: 1; }
   }
   .msg.tool {
     display: flex;
@@ -339,20 +383,96 @@
     return bubble;
   }
 
-  const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const ws = new WebSocket(`${proto}//${location.host}/ws`);
+  function addTypingIndicator() {
+    emptyState.style.display = "none";
+    const row = document.createElement("div");
+    row.className = "row assistant";
+    const bubble = document.createElement("div");
+    bubble.className = "msg assistant typing";
+    bubble.innerHTML = "<span class='dot'></span><span class='dot'></span><span class='dot'></span>";
+    row.appendChild(bubble);
+    log.appendChild(row);
+    log.scrollTop = log.scrollHeight;
+    return row;
+  }
 
-  ws.onopen = () => setStatus("online", "connected");
-  ws.onclose = () => { setStatus("offline", "error"); sendBtn.disabled = true; };
-  ws.onerror = () => setStatus("connection error", "error");
+  // Minimal, dependency-free markdown -> HTML: fenced/inline code, bold,
+  // italic, unordered lists. Escapes HTML first (code content included) so
+  // this is safe against a response that happens to contain "<"/"&" etc.
+  function escapeHtml(s) {
+    const div = document.createElement("div");
+    div.textContent = s;
+    return div.innerHTML;
+  }
 
+  function renderMarkdown(raw) {
+    const codeBlocks = [];
+    let text = raw.replace(/```(?:\w+)?\n?([\s\S]*?)```/g, (_, code) => {
+      codeBlocks.push(`<pre><code>${escapeHtml(code.trim())}</code></pre>`);
+      return `@@CODEBLOCK${codeBlocks.length - 1}@@`;
+    });
+
+    const inlineCode = [];
+    text = text.replace(/`([^`\n]+)`/g, (_, code) => {
+      inlineCode.push(`<code>${escapeHtml(code)}</code>`);
+      return `@@INLINECODE${inlineCode.length - 1}@@`;
+    });
+
+    text = escapeHtml(text);
+    text = text.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    text = text.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, "<em>$1</em>");
+
+    // Consecutive "- "/"* " lines become one <ul>.
+    text = text.replace(/(^|\n)((?:[-*] .+(?:\n|$))+)/g, (_, lead, block) => {
+      const items = block.trim().split("\n").map((l) => `<li>${l.replace(/^[-*]\s+/, "")}</li>`).join("");
+      return `${lead}<ul>${items}</ul>`;
+    });
+
+    text = text.replace(/\n/g, "<br>");
+    text = text.replace(/@@INLINECODE(\d+)@@/g, (_, i) => inlineCode[i]);
+    text = text.replace(/@@CODEBLOCK(\d+)@@/g, (_, i) => codeBlocks[i]);
+    return text;
+  }
+
+  let socket;
+  let typingRow = null;
+  let reconnectDelay = 1000;
+  let intentionalClose = false;
   let currentAssistantBubble = null;
+  let currentAssistantRaw = "";
 
-  ws.onmessage = (event) => {
+  function connect() {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    socket = new WebSocket(`${proto}//${location.host}/ws`);
+
+    socket.onopen = () => {
+      setStatus("online", "connected");
+      sendBtn.disabled = false;
+      reconnectDelay = 1000;
+    };
+    socket.onclose = () => {
+      if (intentionalClose) return;
+      setStatus("reconnecting…", "error");
+      sendBtn.disabled = true;
+      setTimeout(connect, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 2, 10000);
+    };
+    socket.onerror = () => setStatus("connection error", "error");
+    socket.onmessage = handleMessage;
+  }
+
+  window.addEventListener("beforeunload", () => { intentionalClose = true; });
+
+  function handleMessage(event) {
+    if (typingRow) { typingRow.remove(); typingRow = null; }
     const data = JSON.parse(event.data);
     if (data.type === "text") {
-      if (!currentAssistantBubble) currentAssistantBubble = addMessage("", "assistant");
-      currentAssistantBubble.textContent += data.text;
+      if (!currentAssistantBubble) {
+        currentAssistantBubble = addMessage("", "assistant");
+        currentAssistantRaw = "";
+      }
+      currentAssistantRaw += data.text;
+      currentAssistantBubble.innerHTML = renderMarkdown(currentAssistantRaw);
     } else if (data.type === "tool_call") {
       currentAssistantBubble = null;
       addMessage(`${data.name}(${JSON.stringify(data.input)})`, "tool");
@@ -361,13 +481,17 @@
       addMessage("The agent declined this request.", "error");
     }
     log.scrollTop = log.scrollHeight;
-  };
+  }
+
+  connect();
 
   function submitText(text) {
-    if (!text || ws.readyState !== WebSocket.OPEN) return;
+    if (!text || socket.readyState !== WebSocket.OPEN) return;
     addMessage(text, "user");
     currentAssistantBubble = null;
-    ws.send(JSON.stringify({ text }));
+    if (typingRow) typingRow.remove();
+    typingRow = addTypingIndicator();
+    socket.send(JSON.stringify({ text }));
     input.value = "";
     input.style.height = "auto";
   }
