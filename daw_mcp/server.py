@@ -437,23 +437,25 @@ def write_notes_with_articulation(
     prepended — REAPER has no built-in expression-map system, so this is
     Ядро B's replacement for one (see daw_mcp.plugins.articulations).
 
-    Only the "keyswitch" method is wired end-to-end right now: a keyswitch
-    is mechanically just a low MIDI note, so it fits straight into
-    write_notes. "uacc"/"program_change"/"channel" methods raise
-    NotImplementedError — they need a CC/PC MIDI event kind this project's
-    note-only model doesn't have yet.
+    "keyswitch" (a low MIDI note), "uacc" (a CC32 event), and
+    "program_change" methods are all wired end-to-end. "channel" raises
+    NotImplementedError — it needs a per-note MIDI channel this project's
+    NoteEvent model doesn't represent yet.
 
-    articulation_map: {articulation_name: {"method": "keyswitch", "value":
-    <note number>}, ...} — supply the library's own keyswitch map (this
-    tool doesn't ship a built-in database of per-library keyswitch layouts).
+    articulation_map: {articulation_name: {"method": "keyswitch"|"uacc"|
+    "program_change"|"channel", "value": <note number|CC value|PC number|
+    channel index>}, ...} — supply the library's own articulation map
+    (this tool doesn't ship a built-in database of per-library layouts).
     """
     note_events = _note_events_from_dicts(notes)
     mapping = {
         name: articulations.ArticulationMapping(method=info["method"], value=info["value"])
         for name, info in articulation_map.items()
     }
-    notes_with_switch = articulations.apply_articulation(note_events, mapping, articulation_name)
-    return _get_backend().write_notes(cmd.WriteNotes(track=track, notes=notes_with_switch))
+    phrase = articulations.apply_articulation(note_events, mapping, articulation_name)
+    return _get_backend().write_notes(
+        cmd.WriteNotes(track=track, notes=phrase.notes, control_events=phrase.control_events)
+    )
 
 
 @_tool("chains")

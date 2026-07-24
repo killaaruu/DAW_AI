@@ -190,10 +190,13 @@ formatted-value readout — robust to unknown/nonlinear tapers without
 needing to know the curve. Discovered mappings persist to
 `data/plugin_profiles.json` so a plugin is only resolved once. New MCP
 tools: `set_plugin_param_target`, `write_notes_with_articulation` (the
-articulation/expression-map layer REAPER itself lacks — only the
-"keyswitch" method is wired end-to-end; UACC/PC/channel methods are
-represented as data but need a CC/PC MIDI event kind this project's
-note-only model doesn't have yet, left open rather than faked).
+articulation/expression-map layer REAPER itself lacks). "keyswitch", "uacc"
+(CC32), and "program_change" are all wired end-to-end — the latter two via
+`daw_mcp.commands.ControlEvent` and a raw `MIDI_InsertCC` call, since
+reapy has no `add_note`-equivalent wrapper for CC/PC (VERIFY-ON-FIRST-LIVE-
+RUN). "channel" is the one remaining honest gap: it would need a per-note
+MIDI channel that `NoteEvent` doesn't represent yet, left open rather than
+faked.
 
 Also in this phase: the "short keyword collides as a substring" bug (`q`
 inside `freq`) turned up a *third* time (Ф1's ReaEQ band matching, Ф3's

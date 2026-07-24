@@ -64,6 +64,7 @@ class SetPluginParam:
 class WriteNotes:
     track: TrackId
     notes: list["NoteEvent"]
+    control_events: list["ControlEvent"] = field(default_factory=list)
 
 
 @dataclass
@@ -73,6 +74,21 @@ class NoteEvent:
     dur_beats: float
     velocity: int = 100
     role: str | None = None  # e.g. "kick", "lead" — used by drum-map resolution
+
+
+@dataclass
+class ControlEvent:
+    """A non-note MIDI event — CC (control change) or Program Change.
+    Used by the articulation layer (see daw_mcp.plugins.articulations) for
+    the "uacc"/"program_change" switching methods, which are mechanically
+    NOT a note the way a keyswitch is.
+    """
+
+    kind: str  # "cc" | "program_change"
+    start_beat: float
+    number: int  # CC number 0-127 for "cc"; program number 0-127 for "program_change"
+    value: int = 0  # CC value 0-127 — ignored for "program_change"
+    channel: int = 0  # MIDI channel 0-15
 
 
 @dataclass

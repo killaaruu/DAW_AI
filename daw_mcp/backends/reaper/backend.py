@@ -59,6 +59,14 @@ _RENDER_FORMAT_BY_EXT = {
 # rendering scripts. VERIFY-ON-FIRST-LIVE-RUN.
 _RENDER_ACTION_ID = 41824
 
+# ReaScript status-byte codes for MIDI_InsertCC's chanmsg param — 0xB0
+# selects the CC message type, 0xC0 selects Program Change. The actual
+# MIDI channel (0-15) is a separate argument (`chan`), not folded into
+# chanmsg. VERIFY-ON-FIRST-LIVE-RUN: reapy has no add_note-equivalent
+# wrapper for CC/PC (only .notes/.add_note), so this goes through the raw
+# ReaScript call directly.
+_CHANMSG_BY_KIND = {"cc": 0xB0, "program_change": 0xC0}
+
 
 def _project() -> "reapy.Project":
     # Cheap, local, no-network check (just reads a cached selected-client
@@ -236,9 +244,26 @@ class ReaperBackend(DawBackend):
                 unit="beats",
                 sort=False,
             )
+        for event in command.control_events:
+            # take.beat_to_ppq() expects a beat position measured from the
+            # take's own start; every item this backend creates or reuses
+            # starts at beat 0 (see add_midi_item(start=0, ...) above), so
+            # event.start_beat passes straight through — same take-starts-
+            # at-0 assumption note-writing above already relies on via
+            # add_note's unit="beats".
+            chanmsg = _CHANMSG_BY_KIND[event.kind]
+            msg3 = 0 if event.kind == "program_change" else event.value
+            RPR.MIDI_InsertCC(
+                take.id, False, False, take.beat_to_ppq(event.start_beat),
+                chanmsg, event.channel, event.number, msg3,
+            )
         take.sort_events()
 
-        return {"track": track.name, "notes_written": len(command.notes)}
+        return {
+            "track": track.name,
+            "notes_written": len(command.notes),
+            "control_events_written": len(command.control_events),
+        }
 
     def read_notes(self, command: cmd.ReadNotes) -> dict[str, Any]:
         track = _find_track(_project(), command.track)

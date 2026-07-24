@@ -265,6 +265,21 @@ def test_write_notes_with_articulation_prepends_keyswitch(fake_backend):
     _, command = fake_backend.calls[0]
     assert command.notes[0].pitch == 24
     assert command.notes[0].role == "keyswitch"
+    assert command.control_events == []
+
+
+def test_write_notes_with_articulation_uacc_passes_through_control_event(fake_backend):
+    notes = [{"pitch": 60, "start_beat": 4.0, "dur_beats": 1.0}]
+    articulation_map = {"sustain": {"method": "uacc", "value": 32}}
+
+    server_module.write_notes_with_articulation(
+        track="Strings", notes=notes, articulation_map=articulation_map, articulation_name="sustain"
+    )
+
+    _, command = fake_backend.calls[0]
+    assert len(command.notes) == 1  # uacc doesn't add a note, only a control event
+    assert command.control_events[0].kind == "cc"
+    assert command.control_events[0].value == 32
 
 
 # --- chains (Ядро C) -------------------------------------------------------

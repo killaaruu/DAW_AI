@@ -105,6 +105,7 @@ class FakeNote:
 
 class FakeTake:
     def __init__(self):
+        self.id = "take_1"
         self.added_notes: list[dict] = []
         self.notes: list[FakeNote] = []
         self.is_midi = True
@@ -117,6 +118,9 @@ class FakeTake:
 
     def sort_events(self):
         self.sort_called = True
+
+    def beat_to_ppq(self, beat):
+        return beat * 960.0  # arbitrary fake ticks-per-beat, just needs to be deterministic
 
 
 class FakeItem:
@@ -397,6 +401,58 @@ def test_write_notes_uses_beats_unit_and_sorts_once(fake_project, backend):
     assert take.added_notes[0]["end"] == 1.0
     assert take.sort_called is True
     assert result["notes_written"] == 2
+    assert result["control_events_written"] == 0
+
+
+def test_write_notes_inserts_cc_event_via_raw_midi_insert_cc(fake_project, backend, monkeypatch):
+    track = FakeTrack(name="Strings")
+    fake_project.tracks.append(track)
+    calls = []
+    monkeypatch.setattr(
+        backend_module.RPR,
+        "MIDI_InsertCC",
+        lambda *args: calls.append(args),
+        raising=False,
+    )
+
+    result = backend.write_notes(cmd.WriteNotes(
+        track="Strings",
+        notes=[],
+        control_events=[cmd.ControlEvent(kind="cc", start_beat=2.0, number=32, value=64, channel=1)],
+    ))
+
+    assert result["control_events_written"] == 1
+    assert len(calls) == 1
+    take_id, selected, muted, ppqpos, chanmsg, chan, msg2, msg3 = calls[0]
+    assert take_id == "take_1"
+    assert ppqpos == 2.0 * 960.0
+    assert chanmsg == 0xB0
+    assert chan == 1
+    assert msg2 == 32
+    assert msg3 == 64
+
+
+def test_write_notes_inserts_program_change_with_zero_msg3(fake_project, backend, monkeypatch):
+    track = FakeTrack(name="Strings")
+    fake_project.tracks.append(track)
+    calls = []
+    monkeypatch.setattr(
+        backend_module.RPR,
+        "MIDI_InsertCC",
+        lambda *args: calls.append(args),
+        raising=False,
+    )
+
+    backend.write_notes(cmd.WriteNotes(
+        track="Strings",
+        notes=[],
+        control_events=[cmd.ControlEvent(kind="program_change", start_beat=0.0, number=5)],
+    ))
+
+    _, _, _, _, chanmsg, _, msg2, msg3 = calls[0]
+    assert chanmsg == 0xC0
+    assert msg2 == 5
+    assert msg3 == 0  # value is meaningless for program_change, must not leak through
 
 
 def test_read_notes_converts_seconds_to_beats_and_filters_range(fake_project, backend):
