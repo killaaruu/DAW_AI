@@ -56,6 +56,7 @@ def scan_installed_plugins(max_index: int = _MAX_SCAN_INDEX) -> list[PluginCatal
 
 
 def save_catalog(entries: list[PluginCatalogEntry], path: str) -> None:
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w") as f:
         json.dump([asdict(e) for e in entries], f, indent=2)
 

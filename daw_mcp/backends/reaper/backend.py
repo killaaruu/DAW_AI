@@ -192,20 +192,19 @@ class ReaperBackend(DawBackend):
         track = _find_track(_project(), command.track)
         fx = _find_fx(track, command.fx_ident)
 
-        # Full semantic ("cutoff", "resonance", ...) -> param resolution is
-        # Ядро B's job (Phase 4, adapter registry). Until that registry
-        # exists, "semantic" falls back to an exact/substring name match
-        # against whatever the plugin reports — good enough for
-        # well-behaved plugins (FabFilter, Valhalla), not for cryptic ones
-        # (Kontakt, Arturia).
+        # Resolve through Ядро B's adapter registry — same synonym table
+        # set_plugin_param_target uses, so e.g. a plugin whose resonance
+        # knob is literally named "Q" still resolves when param="resonance"
+        # (a plain substring match against the literal string wouldn't).
         if command.value_kind == "semantic":
-            matches = _find_param_indices(fx, command.param)
-            if not matches:
+            param_names = [p.name for p in fx.params]
+            index = plugin_registry.resolve_semantic_param(param_names, command.param)
+            if index is None:
                 raise ValueError(
-                    f"No param matching {command.param!r} on {fx.name!r}. "
-                    f"Full semantic resolution lands in Ядро B (Phase 4)."
+                    f"No param on {fx.name!r} resolves to {command.param!r}. "
+                    f"For robust unit-based control use set_plugin_param_target instead."
                 )
-            param_ref: int | str = matches[0]
+            param_ref: int | str = index
         else:
             param_ref = command.param
 
@@ -398,14 +397,12 @@ class ReaperBackend(DawBackend):
     # the DAW-agnostic DawBackend contract — see the Ядро B comment above
     # for why: this is REAPER/reapy-specific, on top of the basic contract).
 
-    def snapshot_fx(self, track: cmd.TrackId, fx_ident: cmd.FxIdent) -> chain_store.FxSnapshot:
-        """Capture a plugin's full internal state as an opaque blob — the
-        only way to recall a loaded Kontakt library, a dialed-in Serum
-        patch, or an Arturia preset selection, none of which are reachable
-        through the VST preset API (see Ядро C in the plan).
+    def _snapshot_fx_obj(self, track_obj: "reapy.Track", fx: "reapy.FX") -> chain_store.FxSnapshot:
+        """Core of snapshot_fx, given an already-resolved track/fx pair —
+        shared with snapshot_chain so it doesn't re-run _find_track/_find_fx
+        (an O(n) rescan of the track's own FX list) once per plugin already
+        in hand.
         """
-        track_obj = _find_track(_project(), track)
-        fx = _find_fx(track_obj, fx_ident)
         resolved_ident = _fx_ident(track_obj, fx.index)
 
         # VERIFY-ON-FIRST-LIVE-RUN: buf_sz here is a generously large fixed
@@ -427,15 +424,22 @@ class ReaperBackend(DawBackend):
             platform=chain_store.current_platform(),
         )
 
-    def restore_fx(
-        self, track: cmd.TrackId, fx_ident: cmd.FxIdent, snapshot: chain_store.FxSnapshot
-    ) -> dict[str, Any]:
-        """Restore a previously captured snapshot onto a plugin instance —
-        only if it's (per can_restore) the same plugin identity and
-        platform the snapshot was captured from. Never restores blindly.
+    def snapshot_fx(self, track: cmd.TrackId, fx_ident: cmd.FxIdent) -> chain_store.FxSnapshot:
+        """Capture a plugin's full internal state as an opaque blob — the
+        only way to recall a loaded Kontakt library, a dialed-in Serum
+        patch, or an Arturia preset selection, none of which are reachable
+        through the VST preset API (see Ядро C in the plan).
         """
         track_obj = _find_track(_project(), track)
         fx = _find_fx(track_obj, fx_ident)
+        return self._snapshot_fx_obj(track_obj, fx)
+
+    def _restore_fx_obj(
+        self, track_obj: "reapy.Track", fx: "reapy.FX", snapshot: chain_store.FxSnapshot
+    ) -> dict[str, Any]:
+        """Core of restore_fx, given an already-resolved track/fx pair —
+        shared with restore_chain, same reasoning as _snapshot_fx_obj.
+        """
         resolved_ident = _fx_ident(track_obj, fx.index)
 
         ok, reason = chain_store.can_restore(snapshot, resolved_ident, chain_store.current_platform())
@@ -445,12 +449,21 @@ class ReaperBackend(DawBackend):
         RPR.TrackFX_SetNamedConfigParm(track_obj.id, fx.index, snapshot.chunk_key, snapshot.chunk_b64)
         return {"fx_name": fx.name, "restored": True}
 
+    def restore_fx(
+        self, track: cmd.TrackId, fx_ident: cmd.FxIdent, snapshot: chain_store.FxSnapshot
+    ) -> dict[str, Any]:
+        """Restore a previously captured snapshot onto a plugin instance —
+        only if it's (per can_restore) the same plugin identity and
+        platform the snapshot was captured from. Never restores blindly.
+        """
+        track_obj = _find_track(_project(), track)
+        fx = _find_fx(track_obj, fx_ident)
+        return self._restore_fx_obj(track_obj, fx, snapshot)
+
     def snapshot_chain(self, track: cmd.TrackId, name: str) -> chain_store.ChainSnapshot:
         """Capture every FX on a track as one named, reusable chain."""
         track_obj = _find_track(_project(), track)
-        snapshots = [
-            self.snapshot_fx(track, _fx_ident(track_obj, fx.index)) for fx in track_obj.fxs
-        ]
+        snapshots = [self._snapshot_fx_obj(track_obj, fx) for fx in track_obj.fxs]
         return chain_store.ChainSnapshot(name=name, fx_snapshots=snapshots)
 
     def restore_chain(self, track: cmd.TrackId, chain: chain_store.ChainSnapshot) -> dict[str, Any]:
@@ -467,8 +480,8 @@ class ReaperBackend(DawBackend):
                 f"{chain.name!r} has {len(chain.fx_snapshots)} — load matching "
                 f"plugins onto the track first."
             )
-        restored = []
-        for fx, snapshot in zip(track_obj.fxs, chain.fx_snapshots):
-            resolved_ident = _fx_ident(track_obj, fx.index)
-            restored.append(self.restore_fx(track, resolved_ident, snapshot))
+        restored = [
+            self._restore_fx_obj(track_obj, fx, snapshot)
+            for fx, snapshot in zip(track_obj.fxs, chain.fx_snapshots)
+        ]
         return {"track": track_obj.name, "chain": chain.name, "fx_restored": len(restored)}

@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from daw_mcp.commands import NoteEvent
+from daw_mcp.compose.pitch import midi_for_octave
 
 if TYPE_CHECKING:
     # Only needed for the type hint below — importing daw_mcp.compose.theory
@@ -41,7 +42,7 @@ def generate_bassline(
         start = i * chord_dur_beats
         # Re-anchor the root to the requested bass octave (ChordSpec.root_midi
         # was already anchored to the progression's own octave register).
-        root = (chord_spec.root_midi % 12) + 12 * (octave + 1)
+        root = midi_for_octave(chord_spec.root_midi % 12, octave)
 
         if style == "sustained":
             notes.append(NoteEvent(pitch=root, start_beat=start, dur_beats=chord_dur_beats, velocity=velocity))

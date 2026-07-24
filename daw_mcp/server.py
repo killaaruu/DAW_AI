@@ -115,6 +115,23 @@ def _tool(profile: str):
     return decorator
 
 
+def _note_events_from_dicts(notes: list[dict[str, Any]]) -> list[cmd.NoteEvent]:
+    """Shared {"pitch","start_beat","dur_beats","velocity","role"} dict ->
+    cmd.NoteEvent conversion — every tool that accepts a raw note list uses
+    this same shape.
+    """
+    return [
+        cmd.NoteEvent(
+            pitch=n["pitch"],
+            start_beat=n["start_beat"],
+            dur_beats=n["dur_beats"],
+            velocity=n.get("velocity", 100),
+            role=n.get("role"),
+        )
+        for n in notes
+    ]
+
+
 # Lazily constructed so importing this module (e.g. for tests) never touches
 # reapy/REAPER.
 _backend: ReaperBackend | None = None
@@ -229,17 +246,7 @@ def write_notes(track: str, notes: list[dict[str, Any]]) -> dict[str, Any]:
     Each note: {"pitch": 0-127, "start_beat": float, "dur_beats": float,
     "velocity": 1-127 (default 100)}.
     """
-    note_events = [
-        cmd.NoteEvent(
-            pitch=n["pitch"],
-            start_beat=n["start_beat"],
-            dur_beats=n["dur_beats"],
-            velocity=n.get("velocity", 100),
-            role=n.get("role"),
-        )
-        for n in notes
-    ]
-    command = cmd.WriteNotes(track=track, notes=note_events)
+    command = cmd.WriteNotes(track=track, notes=_note_events_from_dicts(notes))
     return _get_backend().write_notes(command)
 
 
@@ -370,15 +377,7 @@ def export_midi(
     score_parts = [
         ir.Part(
             name=p["name"],
-            notes=[
-                cmd.NoteEvent(
-                    pitch=n["pitch"],
-                    start_beat=n["start_beat"],
-                    dur_beats=n["dur_beats"],
-                    velocity=n.get("velocity", 100),
-                )
-                for n in p["notes"]
-            ],
+            notes=_note_events_from_dicts(p["notes"]),
             program=p.get("program", 0),
             is_drum=p.get("is_drum", False),
         )
@@ -448,16 +447,7 @@ def write_notes_with_articulation(
     <note number>}, ...} — supply the library's own keyswitch map (this
     tool doesn't ship a built-in database of per-library keyswitch layouts).
     """
-    note_events = [
-        cmd.NoteEvent(
-            pitch=n["pitch"],
-            start_beat=n["start_beat"],
-            dur_beats=n["dur_beats"],
-            velocity=n.get("velocity", 100),
-            role=n.get("role"),
-        )
-        for n in notes
-    ]
+    note_events = _note_events_from_dicts(notes)
     mapping = {
         name: articulations.ArticulationMapping(method=info["method"], value=info["value"])
         for name, info in articulation_map.items()

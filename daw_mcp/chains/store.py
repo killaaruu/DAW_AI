@@ -90,10 +90,9 @@ def load_chain(name: str, store_path: str) -> ChainSnapshot | None:
 
 
 def _write_all_chains(chains: dict[str, ChainSnapshot], store_path: str) -> None:
-    serializable = {
-        chain_name: {"name": c.name, "fx_snapshots": [asdict(fx) for fx in c.fx_snapshots]}
-        for chain_name, c in chains.items()
-    }
+    # asdict() already recurses into dataclasses nested inside lists
+    # (fx_snapshots: list[FxSnapshot]), so this needs no manual rebuild.
+    serializable = {chain_name: asdict(c) for chain_name, c in chains.items()}
     os.makedirs(os.path.dirname(store_path) or ".", exist_ok=True)
     with open(store_path, "w") as f:
         json.dump(serializable, f, indent=2)

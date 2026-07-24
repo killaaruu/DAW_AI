@@ -58,11 +58,11 @@ class DawBackend(ABC):
     @abstractmethod
     def read_notes(self, command: cmd.ReadNotes) -> dict[str, Any]: ...
 
-    # Note: drum-pattern placement (commands.PlaceDrums) is NOT a backend
-    # primitive — it's Ядро A's job (Phase 2) to resolve a pattern_role into
-    # concrete NoteEvents via the drum-map + genre templates, then call
-    # write_notes like any other part. No DAW actually has a native concept
-    # of "place a house four-on-the-floor pattern".
+    # Note: drum-pattern placement is NOT a backend primitive — it's Ядро
+    # A's job (Phase 2) to resolve a pattern_role into concrete NoteEvents
+    # via the drum-map + genre templates, then call write_notes like any
+    # other part. No DAW actually has a native concept of "place a house
+    # four-on-the-floor pattern".
 
     @abstractmethod
     def set_eq(self, command: cmd.SetEq) -> dict[str, Any]: ...

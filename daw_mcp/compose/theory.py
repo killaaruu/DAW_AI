@@ -17,6 +17,9 @@ from dataclasses import dataclass
 from music21 import key as m21key
 from music21 import roman as m21roman
 
+from daw_mcp.commands import NoteEvent
+from daw_mcp.compose.pitch import midi_for_octave
+
 
 @dataclass
 class ChordSpec:
@@ -75,7 +78,7 @@ def roman_numerals_to_chords(
         # movement" nudge — every chord's root lands in exactly `octave`,
         # by design, even if that means shifting several octaves.
         target_root_pc = rn.root().pitchClass
-        root_target_midi = 12 * (octave + 1) + target_root_pc
+        root_target_midi = midi_for_octave(target_root_pc, octave)
         root_current_midi = next(
             p.midi for p in rn.pitches if p.pitchClass == target_root_pc
         )
@@ -125,7 +128,11 @@ def voice_lead(chords: list[ChordSpec]) -> list[ChordSpec]:
 
         if n_prev == n_target and n_prev <= _MAX_PERMUTATION_VOICES:
             best_voicing, best_cost = None, None
-            for perm in itertools.permutations(target_pcs):
+            # Dedupe permutations up front: a chord with a doubled pitch
+            # class (e.g. a doubled root) would otherwise have several
+            # `itertools.permutations` entries that are literally identical
+            # tuples, scored redundantly.
+            for perm in set(itertools.permutations(target_pcs)):
                 candidate = [_nearest_pitch(v, pc) for v, pc in zip(prev_voicing, perm)]
                 cost = sum(abs(a - v) for a, v in zip(candidate, prev_voicing))
                 if best_cost is None or cost < best_cost:
@@ -157,8 +164,6 @@ def humanize_notes(
     """Apply velocity + micro-timing jitter to a list of daw_mcp.commands.NoteEvent.
     Returns NEW NoteEvent instances (does not mutate the input list).
     """
-    from daw_mcp.commands import NoteEvent  # local import: avoid a hard
-
     rng = random.Random(seed)
     humanized = []
     for note in notes:
@@ -183,8 +188,6 @@ def chords_to_notes(
     """Lay out a chord progression in time: chord i occupies
     [i * chord_dur_beats, (i+1) * chord_dur_beats).
     """
-    from daw_mcp.commands import NoteEvent
-
     notes = []
     for i, chord_spec in enumerate(chords):
         start = i * chord_dur_beats

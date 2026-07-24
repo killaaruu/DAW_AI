@@ -83,13 +83,6 @@ class ReadNotes:
 
 
 @dataclass
-class PlaceDrums:
-    track: TrackId
-    pattern_role: str  # e.g. "house_four_on_floor", "trap_halftime"
-    bars: int = 1
-
-
-@dataclass
 class SetEq:
     track: TrackId
     bands: list["EqBand"] = field(default_factory=list)

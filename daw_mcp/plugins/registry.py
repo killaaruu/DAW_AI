@@ -78,14 +78,11 @@ def discover_profile(fx_ident: str, fx_name: str, param_names: list[str]) -> Ada
 
 
 def save_profiles(profiles: dict[str, AdapterProfile], path: str) -> None:
-    serializable = {
-        fx_ident: {
-            "fx_ident": profile.fx_ident,
-            "fx_name": profile.fx_name,
-            "semantic_map": {name: asdict(mapping) for name, mapping in profile.semantic_map.items()},
-        }
-        for fx_ident, profile in profiles.items()
-    }
+    # asdict() already recurses into dataclass values nested inside dicts
+    # (semantic_map: dict[str, ParamMapping]), so this needs no manual
+    # per-field reconstruction.
+    serializable = {fx_ident: asdict(profile) for fx_ident, profile in profiles.items()}
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w") as f:
         json.dump(serializable, f, indent=2)
 
