@@ -124,6 +124,43 @@ export ANTHROPIC_API_KEY=...   # or `ant auth login`
 Open `http://localhost:8000`. See "Status" below (Phase 8) for what this
 does and its current limitations.
 
+### 7. (Optional) Run the real desktop app
+
+`desktop/` wraps the same chat app in an actual native window (Tauri) —
+play/stop/record and the project-status panel talk to REAPER directly,
+bypassing the LLM/MCP path entirely; the chat itself still goes through the
+agent. See the plan doc's Ф9 section for the full architecture.
+
+```bash
+<path-to-venv>/bin/pip install -e ".[chat,desktop]"   # adds pyinstaller
+cd desktop
+pyinstaller backend.spec --distpath src-tauri/binaries --noconfirm
+cargo tauri dev   # needs Rust + Tauri's system deps — see plan doc Ф9
+```
+
+#### Cutting a real release (installer + auto-update)
+
+Releases build automatically via `.github/workflows/release.yml` on any
+`git push --tags` matching `v*` (Linux/Windows/macOS, including both Mac
+architectures) — `tauri-action` builds the installer, signs the updater
+artifact, and publishes a GitHub Release with the `latest.json` manifest
+the app checks on startup.
+
+One-time setup before the first tag push: add two **repository secrets**
+(Settings → Secrets and variables → Actions) —
+
+- `TAURI_SIGNING_PRIVATE_KEY` — contents of the updater keypair's private
+  key file (generated once via `cargo tauri signer generate`, kept outside
+  the repo — see the plan doc for exactly where this session's copy lives)
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — its password
+
+This signing key only proves *update integrity* (self-generated, free) —
+it is **not** the same as a paid Apple Developer ($99/yr, needed for
+macOS notarization) or Windows EV code-signing certificate (~$300+/yr).
+Without those, installers show an "unknown publisher" warning on first
+run — completely normal for an indie/personal app; add real certs later
+only if that ever needs to change.
+
 ## Performance: keep the venv off `/mnt/c` under WSL
 
 This project's own dev environment is WSL with the project at

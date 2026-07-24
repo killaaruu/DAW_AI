@@ -1,0 +1,101 @@
+name: release
+
+# Builds and publishes the daw-mcp desktop app (Ф9) on every version tag
+# push. Each leg freezes the Python backend with PyInstaller for its own
+# OS/arch (sidecars cannot be cross-compiled — see desktop/backend.spec's
+# comment and the plan doc's Ф9 section), then hands the result to
+# tauri-action, which builds the installer, signs the updater artifact, and
+# publishes everything (including the `latest.json` manifest the app's
+# auto-updater polls) to a GitHub Release.
+#
+# Requires two repo secrets before this can run for real:
+#   TAURI_SIGNING_PRIVATE_KEY          - contents of the updater private key
+#                                         (~/.tauri/daw-mcp-updater.key)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD - its password
+# These sign UPDATE INTEGRITY only (free, self-generated) — they are not
+# the same thing as a paid Apple Developer / Windows EV code-signing
+# certificate, which this workflow does NOT set up (see plan doc: without
+# one, installers show an "unknown publisher" warning on first run, normal
+# for an indie/personal app, revisit only if that ever needs to change).
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: {}
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            args: ""
+          - platform: windows-latest
+            args: ""
+          - platform: macos-latest
+            args: "--target aarch64-apple-darwin"
+          - platform: macos-latest
+            args: "--target x86_64-apple-darwin"
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux Tauri dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+            librsvg2-dev patchelf libgtk-3-dev libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies + PyInstaller
+        run: python -m pip install -e ".[chat,desktop]"
+
+      - name: Freeze the backend sidecar with PyInstaller
+        working-directory: desktop
+        run: pyinstaller backend.spec --distpath src-tauri/binaries --noconfirm
+
+      # PyInstaller on Windows produces daw-mcp-backend-<triple>.exe; Tauri's
+      # sidecar convention wants the .exe suffix too, which backend.spec's
+      # EXE(name=...) doesn't add on its own outside Windows builds — this
+      # step is a no-op except on the windows-latest leg.
+      - name: Ensure Windows sidecar has .exe extension
+        if: matrix.platform == 'windows-latest'
+        working-directory: desktop/src-tauri/binaries
+        shell: bash
+        run: |
+          for f in daw-mcp-backend-*; do
+            case "$f" in
+              *.exe) ;;
+              *) mv "$f" "$f.exe" ;;
+            esac
+          done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: desktop
+          tagName: ${{ github.ref_name }}
+          releaseName: "daw-mcp ${{ github.ref_name }}"
+          releaseBody: "See the commit history for what changed."
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}

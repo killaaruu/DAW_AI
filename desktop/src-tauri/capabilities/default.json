@@ -16,6 +16,8 @@
           "args": false
         }
       ]
-    }
+    },
+    "updater:default",
+    "process:allow-restart"
   ]
 }

@@ -105,6 +105,34 @@
   .status.connected .dot { background: #34c759; box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.15); }
   .status.error .dot { background: #ff453a; }
 
+  /* ---------- update banner (desktop app only — Ф9 auto-update) ---------- */
+  .update-banner {
+    flex-shrink: 0;
+    margin: 0 20px 12px;
+    padding: 10px 16px;
+    border-radius: 14px;
+    background: linear-gradient(155deg, var(--accent-2), var(--accent));
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    box-shadow: 0 2px 8px rgba(94, 92, 230, 0.28);
+  }
+  .update-banner span { flex: 1; }
+  .update-banner button {
+    width: auto;
+    height: auto;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+    padding: 6px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .update-banner button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.3); transform: none; }
+  .update-banner button:disabled { opacity: 0.7; }
+
   /* ---------- transport bar (Ф9: direct, non-agent REAPER control) ------- */
   .transport-bar {
     flex-shrink: 0;
@@ -409,6 +437,11 @@
     <div class="status" id="status"><span class="dot"></span><span id="statusText">connecting…</span></div>
   </header>
 
+  <div class="update-banner" id="updateBanner" hidden>
+    <span id="updateText">Update available</span>
+    <button id="updateBtn" type="button">Update now</button>
+  </div>
+
   <div class="transport-bar" id="transportBar">
     <div class="transport-controls">
       <button class="transport-btn play" id="playBtn" title="Play" type="button" disabled>
@@ -587,6 +620,47 @@
 
   pollStatus();
   setInterval(pollStatus, 1500);
+
+  // --- Ф9: auto-update (desktop app only) ------------------------------
+  // window.__TAURI__ only exists when running inside the Tauri shell (see
+  // tauri.conf.json's app.withGlobalTauri) — the plain browser-based dev
+  // setup has no such object, so this whole block is a no-op there.
+  async function checkForUpdates() {
+    const tauri = window.__TAURI__;
+    if (!tauri?.updater) return;
+    let update;
+    try {
+      update = await tauri.updater.check();
+    } catch (e) {
+      console.error("update check failed", e);
+      return;
+    }
+    if (!update) return;
+
+    const banner = document.getElementById("updateBanner");
+    const text = document.getElementById("updateText");
+    const btn = document.getElementById("updateBtn");
+    text.textContent = `Update available: v${update.version}`;
+    banner.hidden = false;
+
+    btn.addEventListener(
+      "click",
+      async () => {
+        btn.disabled = true;
+        btn.textContent = "Updating…";
+        try {
+          await update.downloadAndInstall();
+          await tauri.process.relaunch();
+        } catch (e) {
+          console.error("update install failed", e);
+          btn.disabled = false;
+          btn.textContent = "Retry update";
+        }
+      },
+      { once: true }
+    );
+  }
+  checkForUpdates();
 
   let socket;
   let typingRow = null;
