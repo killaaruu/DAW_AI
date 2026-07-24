@@ -20,3 +20,7 @@ desktop/build/
 desktop/dist/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
+# The frozen sidecar binary itself — huge (50+ MB), platform-specific,
+# rebuilt locally from backend.spec (see README/plan). Never commit it.
+desktop/src-tauri/binaries/*
+!desktop/src-tauri/binaries/.gitkeep

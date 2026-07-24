@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>daw-mcp</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f2f1ee;
+    --text: #1c1c1e;
+    --muted: #86868b;
+    --accent: #5e5ce6;
+    --accent-2: #7a78ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0e0e10; --text: #f2f2f3; --muted: #8e8e93; --accent: #7d7aff; --accent-2: #9997ff; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .loader { text-align: center; }
+  .mark {
+    width: 46px; height: 46px; border-radius: 14px; margin: 0 auto 18px;
+    background: linear-gradient(155deg, var(--accent-2), var(--accent));
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(94, 92, 230, 0.35);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  .mark svg { width: 24px; height: 24px; }
+  @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.08); opacity: 0.85; } }
+  p { color: var(--muted); font-size: 13.5px; margin: 0; }
+</style>
+</head>
+<body>
+  <div class="loader">
+    <div class="mark"><svg viewBox="0 0 24 24">
+      <rect x="2.5" y="13" width="3.4" height="7.5" rx="1.7" fill="white"/>
+      <rect x="10.3" y="7.5" width="3.4" height="13" rx="1.7" fill="white"/>
+      <rect x="18.1" y="3" width="3.4" height="17.5" rx="1.7" fill="white"/>
+    </svg></div>
+    <p id="status">Starting daw-mcp&hellip;</p>
+  </div>
+</body>
+</html>
