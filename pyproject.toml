@@ -26,6 +26,11 @@ chat = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.30.0",
 ]
+# Ф9: freezing chat_app into a Tauri sidecar binary. Only needed when
+# actually building the desktop app — see desktop/spike.spec and README.
+desktop = [
+    "pyinstaller>=6.0.0",
+]
 
 [project.scripts]
 daw-mcp = "daw_mcp.server:main"

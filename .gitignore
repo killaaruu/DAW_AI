@@ -11,3 +11,12 @@ data/plugin_profiles.json
 data/chain_snapshots.json
 data/*.local.json
 .env
+
+# Desktop packaging (Ф9) — build outputs only; source under desktop/ is
+# tracked. PyInstaller/Tauri build artifacts normally go to ~/.cache/ (see
+# the daw-mcp-dev skill), but ignore them here too in case someone runs
+# without the custom --workpath/--distpath flags.
+desktop/build/
+desktop/dist/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
