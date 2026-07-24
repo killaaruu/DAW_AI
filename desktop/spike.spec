@@ -6,13 +6,19 @@
 # tells us exactly which additional hidden-import music21 itself needs, if
 # any.
 
+import os
+
+# SPECPATH is injected by PyInstaller into the spec file's exec namespace —
+# the absolute path to the directory containing THIS spec file (desktop/).
+_REPO_ROOT = os.path.dirname(SPECPATH)
+
 a = Analysis(
     ["spike_entry.py"],
     # daw_mcp/chat_app are installed as a PEP 660 editable install (a
     # dynamic import-finder .pth, not a plain path entry) — PyInstaller's
     # static analysis can't follow that finder, so point it at the real
     # source tree directly instead.
-    pathex=["/mnt/c/Users/k1lla/Desktop/DAW_AI"],
+    pathex=[_REPO_ROOT],
     binaries=[],
     datas=[],
     hiddenimports=[

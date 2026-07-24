@@ -32,12 +32,20 @@ jobs:
         include:
           - platform: ubuntu-22.04
             args: ""
+            rust_target: ""
           - platform: windows-latest
             args: ""
-          - platform: macos-latest
+            rust_target: ""
+          - platform: macos-latest # Apple Silicon (arm64) — native runner
             args: "--target aarch64-apple-darwin"
-          - platform: macos-latest
+            rust_target: "aarch64-apple-darwin"
+          - platform: macos-13 # Intel (x86_64) — needs its OWN native
+            # runner: macos-latest is arm64-only these days, and the
+            # PyInstaller sidecar can't be cross-compiled (see
+            # desktop/backend.spec) — building it on an arm64 host would
+            # silently produce a mismatched arm64 binary labeled x86_64.
             args: "--target x86_64-apple-darwin"
+            rust_target: "x86_64-apple-darwin"
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -84,7 +92,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.rust_target }}
 
       - uses: tauri-apps/tauri-action@v0
         env:

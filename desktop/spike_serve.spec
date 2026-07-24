@@ -1,9 +1,15 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
+
+# SPECPATH is injected by PyInstaller into the spec file's exec namespace —
+# the absolute path to the directory containing THIS spec file (desktop/).
+_REPO_ROOT = os.path.dirname(SPECPATH)
+
 a = Analysis(
     ["spike_serve_entry.py"],
-    pathex=["/mnt/c/Users/k1lla/Desktop/DAW_AI"],
+    pathex=[_REPO_ROOT],
     binaries=[],
-    datas=[("/mnt/c/Users/k1lla/Desktop/DAW_AI/chat_app/frontend", "chat_app/frontend")],
+    datas=[(os.path.join(_REPO_ROOT, "chat_app", "frontend"), "chat_app/frontend")],
     hiddenimports=[
         "uvicorn.logging",
         "uvicorn.loops",

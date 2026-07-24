@@ -7,9 +7,26 @@
 # desktop/src-tauri/tauri.conf.json's `bundle.externalBin` and
 # https://v2.tauri.app/develop/sidecar/.
 
+import os
 import platform
 
-_ARCH = {"x86_64": "x86_64", "aarch64": "aarch64", "arm64": "aarch64"}.get(platform.machine(), platform.machine())
+# SPECPATH is injected by PyInstaller into the spec file's exec namespace —
+# the absolute path to the directory containing THIS spec file (desktop/).
+# Must be computed, not hardcoded: a hardcoded dev-machine path (e.g.
+# /mnt/c/Users/.../DAW_AI) breaks on every other machine, including every
+# CI runner (found live: all 4 GitHub Actions matrix legs failed identically
+# with "Unable to find ... when adding binary and data files" on the first
+# real release run, since the CI checkout lives at /home/runner/work/... or
+# D:\a\... — nothing like this dev environment's path).
+_REPO_ROOT = os.path.dirname(SPECPATH)
+
+# platform.machine() reports "AMD64" on Windows, not "x86_64" — without this
+# mapping the Windows leg would produce a sidecar named
+# daw-mcp-backend-AMD64-pc-windows-msvc, which doesn't match any real Rust
+# target triple and so Tauri's sidecar resolution would never find it.
+_ARCH = {"x86_64": "x86_64", "amd64": "x86_64", "aarch64": "aarch64", "arm64": "aarch64"}.get(
+    platform.machine().lower(), platform.machine()
+)
 _OS_TRIPLE = {
     "Linux": f"{_ARCH}-unknown-linux-gnu",
     "Darwin": f"{_ARCH}-apple-darwin",
@@ -21,9 +38,9 @@ a = Analysis(
     # daw_mcp/chat_app are a PEP 660 editable install (dynamic import
     # finder, not a plain .pth path) — PyInstaller's static analysis can't
     # follow that finder, so point it at the real source tree directly.
-    pathex=["/mnt/c/Users/k1lla/Desktop/DAW_AI"],
+    pathex=[_REPO_ROOT],
     binaries=[],
-    datas=[("/mnt/c/Users/k1lla/Desktop/DAW_AI/chat_app/frontend", "chat_app/frontend")],
+    datas=[(os.path.join(_REPO_ROOT, "chat_app", "frontend"), "chat_app/frontend")],
     hiddenimports=[
         "mido.backends.rtmidi",
         "uvicorn.logging",
