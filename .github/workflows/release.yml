@@ -26,6 +26,12 @@ on:
 
 jobs:
   release:
+    # The default GITHUB_TOKEN is read-only unless a job explicitly asks
+    # for more — without this, tauri-action's release-creation step fails
+    # with "Resource not accessible by integration" (confirmed live: all 3
+    # legs that got this far on the first real run failed here identically).
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
