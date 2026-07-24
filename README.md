@@ -87,7 +87,33 @@ below.
 
 Ask any connected agent to call the `ping` tool. Expect: `"pong from daw-mcp"`.
 
-### 5. (Optional) Run the chat app instead of an external agent
+### 5. Once REAPER is actually installed: run the live smoke test
+
+Every unit test in `tests/` runs against mocked reapy objects (no REAPER
+needed), which is exactly why a handful of raw ReaScript calls in
+`daw_mcp/backends/reaper/backend.py` are marked `VERIFY-ON-FIRST-LIVE-RUN`
+in comments — assumptions about REAPER's own API that could only ever be
+confirmed against the real thing. `tests/test_live_reaper.py` exercises all
+of them in one pass — non-standard time signatures, note read/write,
+articulation CC/Program-Change events, EQ + semantic param binary search,
+the plugin catalog scan, and rendering — using only REAPER's own bundled
+ReaEQ, so no purchased plugin is required:
+
+```bash
+DAW_MCP_LIVE=1 <path-to-venv>/bin/python -m pytest tests/test_live_reaper.py -v -s
+```
+
+Run this against a **scratch/throwaway project** — it adds tracks, notes,
+and changes tempo/time signature, and doesn't undo any of it afterward.
+Set `DAW_MCP_LIVE_PLUGIN=<a plugin you own>` (e.g. `Serum`,
+`FabFilter Pro-Q 3`) to additionally check state-chunk snapshot/restore
+and semantic param resolution against a real VST — REAPER's own stock FX
+aren't VST/CLAP and may not expose the `vst_chunk` those checks need.
+
+Once this passes, delete the corresponding `VERIFY-ON-FIRST-LIVE-RUN`
+comments in `backend.py` and the plan doc — they're confirmed.
+
+### 6. (Optional) Run the chat app instead of an external agent
 
 ```bash
 <path-to-venv>/bin/pip install -e ".[chat]"

@@ -85,6 +85,36 @@ distant API isn't enabled — this replaced an earlier confusing raw
 hit that error while developing, that's REAPER not being open — not
 necessarily a code bug.
 
+## The first time REAPER is actually available: run the live smoke test
+
+Every test in `tests/` (other than this one) runs against mocked reapy
+objects — no REAPER involved — which is exactly why several raw ReaScript
+calls in `backend.py` are commented `VERIFY-ON-FIRST-LIVE-RUN`: real
+assumptions about REAPER's own API that only a live instance can confirm.
+`tests/test_live_reaper.py` exercises every one of them in a single run —
+tempo/odd time signatures, note read/write, articulation CC/Program-Change
+events, EQ + semantic param binary search, the plugin catalog scan
+(`EnumInstalledFX`), and rendering (action ID + `RENDER_FORMAT` fourCC
+trick) — using only REAPER's bundled ReaEQ, no purchased plugin required:
+
+```bash
+DAW_MCP_LIVE=1 ~/.venvs/daw-mcp/bin/python -m pytest tests/test_live_reaper.py -v -s
+```
+
+Run it against a **scratch/throwaway REAPER project** — it adds tracks and
+notes and changes tempo/time signature, and does not undo any of it
+afterward (see the file's module docstring for why). Set
+`DAW_MCP_LIVE_PLUGIN=<a plugin you own>` (e.g. `Serum`) to also check
+state-chunk snapshot/restore and semantic param resolution against a real
+VST — REAPER's own stock FX aren't VST/CLAP and may not expose the
+`vst_chunk` those two specific checks need.
+
+This file is skipped by default (including in CI) via a module-level
+`pytest.mark.skipif` gated on `DAW_MCP_LIVE` — normal `pytest tests/` runs
+never import reapy because of it, so it doesn't slow down the everyday
+dev loop. Once it passes, delete the `VERIFY-ON-FIRST-LIVE-RUN` comments
+it covers, in both `backend.py` and the plan doc — they're confirmed.
+
 ## Starting the chat app
 
 ```bash
