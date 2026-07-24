@@ -13,6 +13,39 @@ import pytest
 from fastapi.testclient import TestClient
 
 from chat_app.backend import server as server_module
+from daw_mcp.backends.base import BackendNotConnectedError
+
+
+class FakeReaperBackend:
+    """Stands in for ReaperBackend on the direct (non-MCP) UI path — records
+    calls and can be told to raise BackendNotConnectedError like the real
+    thing does when REAPER isn't reachable.
+    """
+
+    def __init__(self, connected: bool = True):
+        self.connected = connected
+        self.calls: list[str] = []
+
+    def _record(self, name: str):
+        self.calls.append(name)
+        if not self.connected:
+            raise BackendNotConnectedError("REAPER isn't reachable.")
+
+    def get_status(self):
+        self._record("get_status")
+        return {"connected": True, "bpm": 124.0, "tracks": []}
+
+    def transport_play(self):
+        self._record("transport_play")
+        return {"is_playing": True}
+
+    def transport_stop(self):
+        self._record("transport_stop")
+        return {"is_playing": False}
+
+    def transport_record(self):
+        self._record("transport_record")
+        return {"is_recording": True}
 
 
 class FakeAgent:
@@ -116,3 +149,63 @@ def test_ws_client_disconnect_does_not_raise():
     # Exiting the `with` block closes the socket from the client side;
     # the server's `except WebSocketDisconnect: pass` must swallow that
     # cleanly — if it didn't, TestClient would surface the server exception.
+
+
+# --- Ф9: direct (non-MCP) /api/status and /api/transport/* ----------------
+
+
+@pytest.fixture
+def fake_reaper_backend(monkeypatch):
+    backend = FakeReaperBackend(connected=True)
+    monkeypatch.setattr(server_module, "_get_reaper_backend", lambda: backend)
+    return backend
+
+
+def test_get_status_returns_backend_result(fake_reaper_backend):
+    client = TestClient(server_module.app)
+    response = client.get("/api/status")
+    assert response.status_code == 200
+    assert response.json() == {"connected": True, "bpm": 124.0, "tracks": []}
+
+
+def test_get_status_reports_disconnected_as_200_not_error(monkeypatch):
+    monkeypatch.setattr(server_module, "_get_reaper_backend", lambda: FakeReaperBackend(connected=False))
+    client = TestClient(server_module.app)
+    response = client.get("/api/status")
+    assert response.status_code == 200
+    assert response.json()["connected"] is False
+    assert "reason" in response.json()
+
+
+@pytest.mark.parametrize(
+    "path,expected",
+    [
+        ("/api/transport/play", {"is_playing": True}),
+        ("/api/transport/stop", {"is_playing": False}),
+        ("/api/transport/record", {"is_recording": True}),
+    ],
+)
+def test_transport_endpoints_call_through_to_backend(fake_reaper_backend, path, expected):
+    client = TestClient(server_module.app)
+    response = client.post(path)
+    assert response.status_code == 200
+    assert response.json() == expected
+
+
+@pytest.mark.parametrize("path", ["/api/transport/play", "/api/transport/stop", "/api/transport/record"])
+def test_transport_endpoints_return_503_when_disconnected(monkeypatch, path):
+    monkeypatch.setattr(server_module, "_get_reaper_backend", lambda: FakeReaperBackend(connected=False))
+    client = TestClient(server_module.app)
+    response = client.post(path)
+    assert response.status_code == 503
+
+
+def test_get_reaper_backend_constructs_and_caches_real_backend(monkeypatch):
+    # Constructing ReaperBackend() itself has no side effects (see
+    # daw_mcp/server.py's identical test) — safe to exercise the real path.
+    from daw_mcp.backends.reaper.backend import ReaperBackend
+
+    monkeypatch.setattr(server_module, "_reaper_backend", None)
+    backend = server_module._get_reaper_backend()
+    assert isinstance(backend, ReaperBackend)
+    assert server_module._get_reaper_backend() is backend  # cached, not reconstructed

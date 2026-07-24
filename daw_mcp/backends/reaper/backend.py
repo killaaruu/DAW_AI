@@ -354,6 +354,40 @@ class ReaperBackend(DawBackend):
 
         return {"output_path": command.output_path}
 
+    # --- Ф9: transport/status — deliberately NOT MCP tools (see server.py's
+    # comment on chat_app/backend/server.py's direct, non-MCP endpoints).
+    # These back deterministic UI actions (play/stop/record, a status panel)
+    # that shouldn't cost an LLM round-trip; the agent-facing MCP surface
+    # doesn't need them. All read through reapy's own public Project API —
+    # no raw RPR.* calls here, unlike the CC/PC and fx_ident code above. ---
+
+    def get_status(self) -> dict[str, Any]:
+        project = _project()
+        bpm, time_sig_num = project.time_signature
+        tracks = [{"name": t.name, "index": t.index, "n_fx": len(t.fxs)} for t in project.tracks]
+        return {
+            "connected": True,
+            "bpm": bpm,
+            "time_sig_num": time_sig_num,
+            "is_playing": project.is_playing,
+            "is_recording": project.is_recording,
+            "is_paused": project.is_paused,
+            "play_position_beats": project.time_to_beats(project.play_position),
+            "tracks": tracks,
+        }
+
+    def transport_play(self) -> dict[str, Any]:
+        _project().play()
+        return {"is_playing": True}
+
+    def transport_stop(self) -> dict[str, Any]:
+        _project().stop()
+        return {"is_playing": False}
+
+    def transport_record(self) -> dict[str, Any]:
+        _project().record()
+        return {"is_recording": True}
+
     # --- Ядро B: semantic param control (not part of the DAW-agnostic
     # DawBackend contract — this is a REAPER/reapy-specific enhancement on
     # top of the basic set_plugin_param, not something every backend needs

@@ -105,6 +105,85 @@
   .status.connected .dot { background: #34c759; box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.15); }
   .status.error .dot { background: #ff453a; }
 
+  /* ---------- transport bar (Ф9: direct, non-agent REAPER control) ------- */
+  .transport-bar {
+    flex-shrink: 0;
+    margin: 0 20px 12px;
+    padding: 9px 14px;
+    border-radius: 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .transport-controls { display: flex; gap: 6px; flex-shrink: 0; }
+  .transport-btn {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .transport-btn:hover:not(:disabled) { transform: scale(1.06); border-color: var(--accent); }
+  .transport-btn:active:not(:disabled) { transform: scale(0.94); }
+  .transport-btn:disabled { opacity: 0.3; cursor: default; }
+  .transport-btn svg { width: 12px; height: 12px; }
+  .transport-btn.play.active { background: #34c759; border-color: #34c759; color: #fff; }
+  .transport-btn.record.active { background: #ff453a; border-color: #ff453a; color: #fff; }
+
+  .transport-info {
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .transport-info strong { color: var(--text); font-weight: 650; }
+
+  .tracks-toggle {
+    margin-left: auto;
+    flex-shrink: 0;
+    background: var(--chip-bg);
+    color: var(--chip-text);
+    border: none;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .tracks-toggle:disabled { opacity: 0.4; cursor: default; }
+
+  .tracks-panel {
+    flex-shrink: 0;
+    margin: 0 20px 12px;
+    padding: 4px 14px;
+    border-radius: 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    max-height: 140px;
+    overflow-y: auto;
+  }
+  .tracks-panel .track-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 0;
+    font-size: 13px;
+  }
+  .tracks-panel .track-row + .track-row { border-top: 1px solid var(--border); }
+  .tracks-panel .track-fx-count { color: var(--muted); font-size: 12px; }
+
   /* ---------- log ---------- */
   #log {
     flex: 1;
@@ -330,6 +409,23 @@
     <div class="status" id="status"><span class="dot"></span><span id="statusText">connecting…</span></div>
   </header>
 
+  <div class="transport-bar" id="transportBar">
+    <div class="transport-controls">
+      <button class="transport-btn play" id="playBtn" title="Play" type="button" disabled>
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <button class="transport-btn stop" id="stopBtn" title="Stop" type="button" disabled>
+        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+      </button>
+      <button class="transport-btn record" id="recordBtn" title="Record" type="button" disabled>
+        <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="7"/></svg>
+      </button>
+    </div>
+    <div class="transport-info" id="transportInfo">connecting…</div>
+    <button class="tracks-toggle" id="tracksToggle" type="button" disabled>Tracks</button>
+  </div>
+  <div class="tracks-panel" id="tracksPanel" hidden></div>
+
   <div id="log">
     <div class="empty-state" id="emptyState">
       <div class="mark"><svg viewBox="0 0 24 24">
@@ -433,6 +529,64 @@
     text = text.replace(/@@CODEBLOCK(\d+)@@/g, (_, i) => codeBlocks[i]);
     return text;
   }
+
+  // --- Ф9: transport/status panel — direct REST polling, no agent/LLM
+  // involved (see chat_app/backend/server.py's /api/status, /api/transport/*).
+  const transportBar = document.getElementById("transportBar");
+  const transportInfo = document.getElementById("transportInfo");
+  const playBtn = document.getElementById("playBtn");
+  const stopBtn = document.getElementById("stopBtn");
+  const recordBtn = document.getElementById("recordBtn");
+  const tracksToggle = document.getElementById("tracksToggle");
+  const tracksPanel = document.getElementById("tracksPanel");
+
+  function renderTracks(tracks) {
+    tracksPanel.innerHTML = tracks.length
+      ? tracks.map((t) => `<div class="track-row"><span>${escapeHtml(t.name)}</span><span class="track-fx-count">${t.n_fx} fx</span></div>`).join("")
+      : `<div class="track-row"><span>No tracks yet</span></div>`;
+    tracksToggle.textContent = `Tracks (${tracks.length})`;
+  }
+
+  function renderStatus(data) {
+    if (!data.connected) {
+      transportBar.classList.add("disconnected");
+      transportInfo.textContent = "REAPER not connected";
+      [playBtn, stopBtn, recordBtn, tracksToggle].forEach((el) => { el.disabled = true; });
+      return;
+    }
+    transportBar.classList.remove("disconnected");
+    [playBtn, stopBtn, recordBtn, tracksToggle].forEach((el) => { el.disabled = false; });
+    transportInfo.innerHTML = `<strong>${Math.round(data.bpm)}</strong> BPM · ${data.time_sig_num}-beat bar`;
+    playBtn.classList.toggle("active", data.is_playing);
+    recordBtn.classList.toggle("active", data.is_recording);
+    renderTracks(data.tracks);
+  }
+
+  async function pollStatus() {
+    try {
+      const res = await fetch("/api/status");
+      renderStatus(await res.json());
+    } catch (e) {
+      renderStatus({ connected: false });
+    }
+  }
+
+  async function postTransport(action) {
+    try {
+      await fetch(`/api/transport/${action}`, { method: "POST" });
+    } catch (e) {
+      // ignore — the next poll reflects reality regardless of this failing
+    }
+    pollStatus();
+  }
+
+  playBtn.addEventListener("click", () => postTransport("play"));
+  stopBtn.addEventListener("click", () => postTransport("stop"));
+  recordBtn.addEventListener("click", () => postTransport("record"));
+  tracksToggle.addEventListener("click", () => { tracksPanel.hidden = !tracksPanel.hidden; });
+
+  pollStatus();
+  setInterval(pollStatus, 1500);
 
   let socket;
   let typingRow = null;

@@ -20,11 +20,13 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from typing import Any
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
 from chat_app.backend.agent import DawProducerAgent
+from daw_mcp.backends.base import BackendNotConnectedError
 
 # Defaults point at this project's own native venv (see README's
 # "Performance" section on why the venv lives off /mnt/c under WSL) —
@@ -52,6 +54,60 @@ async def chat_socket(websocket: WebSocket) -> None:
                     await websocket.send_text(json.dumps(event))
     except WebSocketDisconnect:
         pass
+
+
+# --- Ф9: direct (non-MCP) REAPER control for deterministic UI actions ------
+#
+# Transport play/stop/record and the status panel are NOT agent decisions —
+# they don't need an LLM round-trip or a single token of API cost. This
+# talks to the SAME ReaperBackend class the MCP server (daw_mcp/server.py)
+# uses, but as an independent consumer — deliberately not importing
+# daw_mcp.server itself, so this direct UI path never pulls in FastMCP's
+# tool-registration machinery. The agentic chat over /ws remains the path
+# for actual musical decisions.
+
+_reaper_backend = None
+
+
+def _get_reaper_backend():
+    global _reaper_backend
+    if _reaper_backend is None:
+        from daw_mcp.backends.reaper.backend import ReaperBackend  # lazy: see daw_mcp/server.py's note on reapy's import cost
+
+        _reaper_backend = ReaperBackend()
+    return _reaper_backend
+
+
+def _transport_action(action) -> dict[str, Any]:
+    try:
+        return action()
+    except BackendNotConnectedError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/status")
+def get_status() -> dict[str, Any]:
+    try:
+        return _get_reaper_backend().get_status()
+    except BackendNotConnectedError as exc:
+        # Polled every ~1.5s by the frontend — a plain "not connected" flag
+        # is easier for it to handle than distinguishing HTTP error codes.
+        return {"connected": False, "reason": str(exc)}
+
+
+@app.post("/api/transport/play")
+def transport_play() -> dict[str, Any]:
+    return _transport_action(_get_reaper_backend().transport_play)
+
+
+@app.post("/api/transport/stop")
+def transport_stop() -> dict[str, Any]:
+    return _transport_action(_get_reaper_backend().transport_stop)
+
+
+@app.post("/api/transport/record")
+def transport_record() -> dict[str, Any]:
+    return _transport_action(_get_reaper_backend().transport_record)
 
 
 if _FRONTEND_DIR.exists():

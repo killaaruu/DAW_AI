@@ -116,6 +116,37 @@ def test_create_project_odd_time_signature_sets_numerator(backend):
     backend.create_project(cmd.CreateProject(name="daw-mcp live test", bpm=124.0, time_signature=(4, 4)))
 
 
+# --- Ф9: get_status / transport_play / transport_stop / transport_record ---
+
+
+def test_get_status_reports_bpm_and_tracks(backend, scratch_track):
+    status = backend.get_status()
+    assert status["connected"] is True
+    assert status["bpm"] > 0
+    assert any(t["name"] == scratch_track for t in status["tracks"])
+
+
+def test_transport_play_then_stop(backend):
+    play_result = backend.transport_play()
+    assert play_result["is_playing"] is True
+    assert backend.get_status()["is_playing"] is True
+
+    stop_result = backend.transport_stop()
+    assert stop_result["is_playing"] is False
+    assert backend.get_status()["is_playing"] is False
+
+
+def test_transport_record_then_stop(backend):
+    record_result = backend.transport_record()
+    assert record_result["is_recording"] is True
+    assert backend.get_status()["is_recording"] is True
+
+    # Always stop right after checking — don't leave the scratch project
+    # actually recording once this test file exits.
+    backend.transport_stop()
+    assert backend.get_status()["is_recording"] is False
+
+
 # --- Ф1: write_notes / read_notes roundtrip ---------------------------------
 
 

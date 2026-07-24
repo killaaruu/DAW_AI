@@ -137,6 +137,11 @@ class FakeProject:
         self.info_values: dict[str, float] = {}
         self.info_strings: dict[str, str] = {}
         self.actions_performed: list[int] = []
+        self.time_signature = (120.0, 4.0)  # (bpm, numerator) — reapy's own order
+        self.is_playing = False
+        self.is_recording = False
+        self.is_paused = False
+        self.play_position = 0.0
 
     def add_track(self, index: int, name: str):
         track = FakeTrack(name=name, index=index)
@@ -157,6 +162,15 @@ class FakeProject:
 
     def time_to_beats(self, seconds):
         return seconds * 2.0  # inverse of the fake above
+
+    def play(self):
+        self.is_playing, self.is_recording, self.is_paused = True, False, False
+
+    def stop(self):
+        self.is_playing, self.is_recording, self.is_paused = False, False, False
+
+    def record(self):
+        self.is_playing, self.is_recording, self.is_paused = True, True, False
 
 
 @pytest.fixture
@@ -579,6 +593,53 @@ def test_render_with_beat_range_sets_custom_bounds(fake_project, backend):
 def test_render_unsupported_format_raises(fake_project, backend):
     with pytest.raises(NotSupportedError):
         backend.render(cmd.Render(output_path="/tmp/out/song.ogg"))
+
+
+# --- Ф9: get_status / transport_play / transport_stop / transport_record ----
+
+
+def test_get_status_reports_bpm_time_sig_and_tracks(fake_project, backend):
+    fake_project.time_signature = (124.0, 7.0)
+    fake_project.tracks.append(FakeTrack(name="Lead"))
+    fake_project.tracks[0].fxs.append(FakeFX(0, "Serum", [], "serum<1"))
+
+    status = backend.get_status()
+
+    assert status == {
+        "connected": True,
+        "bpm": 124.0,
+        "time_sig_num": 7.0,
+        "is_playing": False,
+        "is_recording": False,
+        "is_paused": False,
+        "play_position_beats": 0.0,
+        "tracks": [{"name": "Lead", "index": 0, "n_fx": 1}],
+    }
+
+
+def test_get_status_raises_clear_error_when_reaper_not_connected(monkeypatch, backend):
+    monkeypatch.setattr(backend_module.reapy, "dist_api_is_enabled", lambda: False)
+    with pytest.raises(BackendNotConnectedError):
+        backend.get_status()
+
+
+def test_transport_play(fake_project, backend):
+    result = backend.transport_play()
+    assert fake_project.is_playing is True
+    assert result == {"is_playing": True}
+
+
+def test_transport_stop(fake_project, backend):
+    fake_project.play()
+    result = backend.transport_stop()
+    assert fake_project.is_playing is False
+    assert result == {"is_playing": False}
+
+
+def test_transport_record(fake_project, backend):
+    result = backend.transport_record()
+    assert fake_project.is_recording is True
+    assert result == {"is_recording": True}
 
 
 # --- set_plugin_param_semantic (Ядро B) --------------------------------------
