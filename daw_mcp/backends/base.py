@@ -22,6 +22,19 @@ class NotSupportedError(NotImplementedError):
     """
 
 
+class BackendNotConnectedError(RuntimeError):
+    """Raised when a backend's underlying DAW isn't currently reachable —
+    distinct from NotSupportedError (the DAW IS reachable but can't do this
+    particular thing). Discovered live: calling a REAPER-backed tool with no
+    REAPER running raised a raw `AttributeError: module 'reapy.reascript_api'
+    has no attribute 'EnumProjects'` — technically correct (reapy's distant-
+    API proxy module has zero attributes when disconnected) but useless to
+    an agent or user trying to figure out what to do about it. Backends
+    should check connectivity proactively and raise this instead, with an
+    actionable message.
+    """
+
+
 class DawBackend(ABC):
     """Unified DAW-agnostic control surface. All methods return small,
     JSON-serializable summaries — never full DAW-state dumps (token economy).

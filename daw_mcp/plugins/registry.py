@@ -131,7 +131,6 @@ def parse_formatted_value(formatted: str) -> float | None:
 
 
 def set_param_by_target_value(
-    get_normalized: Callable[[], float],
     set_normalized: Callable[[float], None],
     get_formatted: Callable[[], str],
     target_value: float,
@@ -145,9 +144,11 @@ def set_param_by_target_value(
     MONOTONIC, which holds for essentially every continuous audio param;
     don't use this for discrete selectors (filter type, etc).
 
-    get_normalized/set_normalized/get_formatted are injected so this is
-    testable against a fake param without a live REAPER — see backend.py
-    for how the real reapy-backed versions plug in.
+    set_normalized/get_formatted are injected so this is testable against a
+    fake param without a live REAPER — see backend.py for how the real
+    reapy-backed versions plug in. The search always starts from the
+    param's own [0,1] bounds, so it doesn't need to read the current value
+    first.
     """
     low, high = 0.0, 1.0
     set_normalized(low)

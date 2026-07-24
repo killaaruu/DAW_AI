@@ -4,6 +4,7 @@ __pycache__/
 *.pyc
 *.egg-info/
 .pytest_cache/
+.coverage
 data/plugin_catalog.json
 data/plugin_profiles.json
 data/chain_snapshots.json

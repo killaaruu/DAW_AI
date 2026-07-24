@@ -14,7 +14,7 @@ from __future__ import annotations
 import pytest
 
 from daw_mcp import commands as cmd
-from daw_mcp.backends.base import NotSupportedError
+from daw_mcp.backends.base import BackendNotConnectedError, NotSupportedError
 from daw_mcp.backends.reaper import backend as backend_module
 from daw_mcp.chains import store as chain_store
 
@@ -159,12 +159,30 @@ class FakeProject:
 def fake_project(monkeypatch):
     project = FakeProject()
     monkeypatch.setattr(backend_module.reapy, "Project", lambda: project)
+    monkeypatch.setattr(backend_module.reapy, "dist_api_is_enabled", lambda: True)
     return project
 
 
 @pytest.fixture
 def backend():
     return backend_module.ReaperBackend()
+
+
+# --- connectivity (found live: REAPER not running raised a raw, confusing
+# AttributeError from reapy's empty distant-API proxy module — see backend.py
+# and base.py's BackendNotConnectedError docstring) ------------------------
+
+
+def test_project_raises_clear_error_when_reaper_not_connected(monkeypatch, backend):
+    monkeypatch.setattr(backend_module.reapy, "dist_api_is_enabled", lambda: False)
+    with pytest.raises(BackendNotConnectedError, match="REAPER isn't reachable"):
+        backend.create_project(cmd.CreateProject(name="x", bpm=120.0))
+
+
+def test_project_proceeds_when_reaper_connected(fake_project, backend):
+    # No exception — confirms the connectivity check itself doesn't block
+    # the (already-covered) happy path when dist_api_is_enabled() is True.
+    backend.create_project(cmd.CreateProject(name="x", bpm=120.0))
 
 
 # --- create_project ------------------------------------------------------
@@ -208,6 +226,57 @@ def test_add_track_midi_creates_empty_midi_item(fake_project, backend):
 def test_add_track_audio_does_not_create_midi_item(fake_project, backend):
     backend.add_track(cmd.AddTrack(name="Vox", kind="audio"))
     assert fake_project.tracks[0]._midi_items_added == 0
+
+
+# --- _find_track / _find_fx (called by nearly every backend method) --------
+
+
+def test_find_track_by_numeric_index(fake_project):
+    fake_project.tracks.append(FakeTrack(name="Drums"))
+    fake_project.tracks.append(FakeTrack(name="Bass"))
+    track = backend_module._find_track(fake_project, "1")
+    assert track.name == "Bass"
+
+
+def test_find_track_by_index_out_of_range_raises(fake_project):
+    fake_project.tracks.append(FakeTrack(name="Drums"))
+    with pytest.raises(ValueError, match="No track at index"):
+        backend_module._find_track(fake_project, "5")
+
+
+def test_find_track_by_name_not_found_raises(fake_project):
+    fake_project.tracks.append(FakeTrack(name="Drums"))
+    with pytest.raises(ValueError, match="No track named"):
+        backend_module._find_track(fake_project, "Nonexistent")
+
+
+def test_find_fx_falls_back_to_name_substring_when_no_ident_matches(monkeypatch):
+    track = FakeTrack(name="Mix")
+    fx = FakeFX(0, "FabFilter Pro-Q 3", [], "proq<1")
+    track.fxs.append(fx)
+    # Real _fx_ident (not monkeypatched) resolves idents that don't match
+    # what the caller asks for — forces the substring-on-name fallback path.
+    monkeypatch.setattr(
+        backend_module.RPR,
+        "TrackFX_GetNamedConfigParm",
+        lambda *a: (True, a[0], a[1], a[2], "some.other.ident<1", 256),
+        raising=False,
+    )
+    found = backend_module._find_fx(track, "pro-q")
+    assert found is fx
+
+
+def test_find_fx_no_match_raises(monkeypatch):
+    track = FakeTrack(name="Mix")
+    track.fxs.append(FakeFX(0, "ReaEQ", [], "reaeq<1"))
+    monkeypatch.setattr(
+        backend_module.RPR,
+        "TrackFX_GetNamedConfigParm",
+        lambda *a: (True, a[0], a[1], a[2], "reaeq<1", 256),
+        raising=False,
+    )
+    with pytest.raises(ValueError, match="No FX matching"):
+        backend_module._find_fx(track, "serum")
 
 
 # --- load_plugin -----------------------------------------------------------
@@ -345,6 +414,34 @@ def test_read_notes_converts_seconds_to_beats_and_filters_range(fake_project, ba
     assert len(result["notes"]) == 1
     assert result["notes"][0]["pitch"] == 38
     assert result["notes"][0]["start_beat"] == 2.0
+
+
+def test_read_notes_skips_non_midi_takes(fake_project, backend):
+    track = FakeTrack(name="Vox")
+    item = FakeItem()
+    item.active_take.is_midi = False
+    item.active_take.notes = [FakeNote(pitch=60, start=0.0, end=1.0, velocity=100)]
+    track.items.append(item)
+    track.project = fake_project
+    fake_project.tracks.append(track)
+
+    result = backend.read_notes(cmd.ReadNotes(track="Vox"))
+    assert result["notes"] == []
+
+
+def test_read_notes_excludes_note_starting_at_or_after_end_beat(fake_project, backend):
+    track = FakeTrack(name="Bass")
+    item = FakeItem()
+    item.active_take.notes = [
+        FakeNote(pitch=36, start=0.0, end=0.5, velocity=100),  # beat 0
+        FakeNote(pitch=40, start=2.0, end=2.5, velocity=100),  # beat 4 (fake conversion: *2)
+    ]
+    track.items.append(item)
+    track.project = fake_project
+    fake_project.tracks.append(track)
+
+    result = backend.read_notes(cmd.ReadNotes(track="Bass", end_beat=4.0))
+    assert [n["pitch"] for n in result["notes"]] == [36]
 
 
 # --- set_eq ------------------------------------------------------------------

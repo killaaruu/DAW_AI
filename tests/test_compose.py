@@ -96,6 +96,25 @@ def test_voice_lead_preserves_common_tone():
     assert movements[0] == 0
 
 
+def test_voice_lead_empty_list_returns_empty():
+    assert voice_lead([]) == []
+
+
+def test_voice_lead_handles_chord_size_change():
+    # i (triad) -> V7 (four-note chord): voice count grows by one. The
+    # non-permutation fallback path must still produce a valid voicing —
+    # every original voice re-matched plus one extra tone for the new note.
+    chords = roman_numerals_to_chords("C", "major", ["i", "V7"], octave=4)
+    assert len(chords[0].pitches) == 3
+    assert len(chords[1].pitches) == 4  # dominant 7th has 4 tones
+
+    led = voice_lead(chords)
+    assert len(led[1].pitches) == 4
+    # The added tone must actually belong to the V7 chord (same pitch classes).
+    target_pcs = {p % 12 for p in chords[1].pitches}
+    assert all(p % 12 in target_pcs for p in led[1].pitches)
+
+
 # --- theory: chords_to_notes / humanize -------------------------------------
 
 
@@ -167,6 +186,15 @@ def test_bassline_unknown_style_raises():
     chords = roman_numerals_to_chords("C", "major", ["I"], octave=4)
     with pytest.raises(ValueError):
         generate_bassline(chords, style="funky_slap_thing")
+
+
+def test_bassline_root_octave_eighth_alternates_root_and_octave_up():
+    chords = roman_numerals_to_chords("C", "major", ["I"], octave=4)
+    notes = generate_bassline(chords, chord_dur_beats=2.0, style="root_octave_eighth", octave=2)
+    root = notes[0].pitch
+    assert [n.pitch for n in notes] == [root, root + 12, root, root + 12]
+    assert [n.start_beat for n in notes] == [0.0, 0.5, 1.0, 1.5]
+    assert all(n.dur_beats == 0.5 for n in notes)
 
 
 # --- midi export ---------------------------------------------------------------

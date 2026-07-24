@@ -1,0 +1,32 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      # `.[dev,chat]` pulls in everything the full suite touches: pytest/
+      # pytest-asyncio (core), plus anthropic[mcp]/fastapi/uvicorn so
+      # tests/test_chat_agent.py collects too. No REAPER install and no
+      # ANTHROPIC_API_KEY are needed — every test in this suite runs against
+      # mocks (see each test file's module docstring for what's verified
+      # vs. still pending a live REAPER/API check).
+      - name: Install dependencies
+        run: python -m pip install -e ".[dev,chat]"
+
+      - name: Run tests with coverage
+        run: >
+          python -m pytest tests/ -v
+          --cov=daw_mcp --cov=chat_app --cov-report=term-missing --cov-fail-under=90

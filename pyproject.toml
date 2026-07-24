@@ -16,6 +16,7 @@ dependencies = [
 dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.24.0",
+    "pytest-cov>=5.0.0",
 ]
 # Ф8: the project's own chat app (backend agent-loop). Kept optional so
 # users who only want the MCP server (for Claude Code/Desktop/Codex/

@@ -32,7 +32,7 @@ import reapy
 from reapy import reascript_api as RPR
 
 from daw_mcp import commands as cmd
-from daw_mcp.backends.base import DawBackend, NotSupportedError
+from daw_mcp.backends.base import BackendNotConnectedError, DawBackend, NotSupportedError
 from daw_mcp.chains import store as chain_store
 from daw_mcp.plugins import paramnames
 from daw_mcp.plugins import registry as plugin_registry
@@ -61,6 +61,19 @@ _RENDER_ACTION_ID = 41824
 
 
 def _project() -> "reapy.Project":
+    # Cheap, local, no-network check (just reads a cached selected-client
+    # reference — see reapy/tools/_inside_reaper.py) — do this BEFORE
+    # touching anything that would otherwise surface as a confusing
+    # AttributeError on reapy's empty distant-API proxy module. Found live:
+    # calling a REAPER-backed tool with no REAPER running raised
+    # "module 'reapy.reascript_api' has no attribute 'EnumProjects'".
+    if not reapy.dist_api_is_enabled():
+        raise BackendNotConnectedError(
+            "REAPER isn't reachable. Start REAPER, and make sure reapy's "
+            "distant API is enabled — run once inside REAPER: "
+            "python -c \"import reapy; reapy.configure_reaper()\" "
+            "then restart REAPER (see README setup step 2)."
+        )
     return reapy.Project()
 
 
@@ -351,9 +364,6 @@ class ReaperBackend(DawBackend):
                 f"{semantic_name!r} (tried: {known})."
             )
 
-        def get_normalized() -> float:
-            return float(fx.params[index].normalized)
-
         def set_normalized(value: float) -> None:
             fx.params[index].normalized = value
 
@@ -361,7 +371,7 @@ class ReaperBackend(DawBackend):
             return fx.params[index].formatted
 
         actual_value = plugin_registry.set_param_by_target_value(
-            get_normalized, set_normalized, get_formatted, target_value
+            set_normalized, get_formatted, target_value
         )
 
         if profile_cache_path:

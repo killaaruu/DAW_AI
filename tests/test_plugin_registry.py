@@ -91,6 +91,12 @@ def test_parse_formatted_value(formatted, expected):
         assert result == pytest.approx(expected)
 
 
+def test_parse_formatted_value_milli_prefix_without_ms_suffix():
+    # "m..." that ISN'T "ms" (milliseconds) means a milli- multiplier, e.g.
+    # a plugin reporting "500 mV" or similar small-unit reading.
+    assert parse_formatted_value("500 mV") == pytest.approx(0.5)
+
+
 # --- set_param_by_target_value (binary search over a fake nonlinear taper) --
 
 
@@ -106,9 +112,6 @@ class _FakeLogFreqParam:
     def set_normalized(self, value):
         self.normalized = value
 
-    def get_normalized(self):
-        return self.normalized
-
     def get_formatted(self):
         freq = 20.0 * (1000.0 ** self.normalized)  # 20 Hz at 0.0, 20 kHz at 1.0
         return f"{freq:.1f} Hz"
@@ -117,7 +120,7 @@ class _FakeLogFreqParam:
 def test_set_param_by_target_value_converges_on_nonlinear_taper():
     param = _FakeLogFreqParam()
     result = set_param_by_target_value(
-        param.get_normalized, param.set_normalized, param.get_formatted, target_value=1000.0, tolerance=1.0
+        param.set_normalized, param.get_formatted, target_value=1000.0, tolerance=1.0
     )
     assert result == pytest.approx(1000.0, abs=1.0)
     assert 0.0 <= param.normalized <= 1.0
@@ -133,15 +136,12 @@ def test_set_param_by_target_value_handles_inverted_taper():
         def set_normalized(self, v):
             self.normalized = v
 
-        def get_normalized(self):
-            return self.normalized
-
         def get_formatted(self):
             return f"{100.0 * (1 - self.normalized):.2f} %"
 
     param = InvertedParam()
     result = set_param_by_target_value(
-        param.get_normalized, param.set_normalized, param.get_formatted, target_value=25.0, tolerance=0.5
+        param.set_normalized, param.get_formatted, target_value=25.0, tolerance=0.5
     )
     assert result == pytest.approx(25.0, abs=0.5)
 
@@ -151,4 +151,42 @@ def test_set_param_by_target_value_raises_when_unparsable():
         return "no numbers at all"
 
     with pytest.raises(ValueError):
-        set_param_by_target_value(lambda: 0.5, lambda v: None, get_formatted_unparsable, target_value=100.0)
+        set_param_by_target_value(lambda v: None, get_formatted_unparsable, target_value=100.0)
+
+
+def test_set_param_by_target_value_raises_when_becomes_unparsable_mid_search():
+    # First two reads (at the initial 0.0/1.0 bounds) are valid so the
+    # search starts; a later midpoint read returning garbage must still be
+    # caught, not just the initial bounds check.
+    calls = {"n": 0}
+
+    def get_formatted():
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            return "0.0 Hz" if calls["n"] == 1 else "1000.0 Hz"
+        return "garbage"
+
+    with pytest.raises(ValueError):
+        set_param_by_target_value(lambda v: None, get_formatted, target_value=500.0)
+
+
+def test_set_param_by_target_value_returns_closest_after_max_iters_exhausted():
+    # An impossible-to-hit tolerance forces the loop to run out of
+    # iterations and return whatever the last midpoint value was, instead
+    # of looping forever or raising.
+    class Param:
+        def __init__(self):
+            self.normalized = 0.5
+
+        def set_normalized(self, v):
+            self.normalized = v
+
+        def get_formatted(self):
+            return f"{20.0 * (1000.0 ** self.normalized):.6f} Hz"
+
+    param = Param()
+    result = set_param_by_target_value(
+        param.set_normalized, param.get_formatted, target_value=1000.0,
+        tolerance=0.0, max_iters=3,
+    )
+    assert isinstance(result, float)
