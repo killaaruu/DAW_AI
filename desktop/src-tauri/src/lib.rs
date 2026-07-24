@@ -5,11 +5,17 @@ use tauri::Manager;
 use tauri_plugin_shell::process::CommandEvent;
 use tauri_plugin_shell::ShellExt;
 
-// Must match backend_entry.py's DAW_MCP_DESKTOP_PORT default and the
-// sidecar name registered in tauri.conf.json's bundle.externalBin /
-// capabilities/default.json's shell:allow-execute.
+// Must match backend_entry.py's DAW_MCP_DESKTOP_PORT default. Note this is
+// NOT "binaries/daw-mcp-backend" — tauri-build's copy_binaries() (see
+// tauri-build's build.rs) copies the externalBin entry to
+// <target_dir>/<name-with-target-triple-suffix-stripped>, directly beside
+// the compiled exe with no "binaries/" subdirectory, and
+// Command::new_sidecar() resolves relative to current_exe()'s own
+// directory — the string passed here must match that stripped name
+// exactly (confirmed by reading tauri-plugin-shell's relative_command_path
+// and tauri-build's copy_binaries source directly, not assumed from docs).
 const BACKEND_PORT: u16 = 8743;
-const SIDECAR_NAME: &str = "binaries/daw-mcp-backend";
+const SIDECAR_NAME: &str = "daw-mcp-backend";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
