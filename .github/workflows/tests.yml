@@ -2,8 +2,16 @@ name: tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   pytest:
@@ -30,3 +38,6 @@ jobs:
         run: >
           python -m pytest tests/ -v
           --cov=daw_mcp --cov=chat_app --cov-report=term-missing --cov-fail-under=90
+
+      - name: Check patch whitespace
+        run: git diff --check

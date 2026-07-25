@@ -241,3 +241,32 @@ def test_score_to_midi_file_zero_length_note_gets_nonzero_duration(tmp_path):
         if msg.type in ("note_on", "note_off"):
             ticks.append(t)
     assert ticks[1] > ticks[0]
+
+
+@pytest.mark.parametrize(
+    ("score", "message"),
+    [
+        (Score(bpm=0), "bpm"),
+        (Score(time_signature=(0, 4)), "time signature"),
+        (
+            Score(parts=[Part(name="Bad", notes=[NoteEvent(pitch=128, start_beat=0, dur_beats=1)])]),
+            "pitch",
+        ),
+        (
+            Score(parts=[Part(name="Bad", notes=[NoteEvent(pitch=60, start_beat=-1, dur_beats=1)])]),
+            "start_beat",
+        ),
+        (
+            Score(parts=[Part(name="Bad", notes=[NoteEvent(pitch=60, start_beat=0, dur_beats=0)])]),
+            "dur_beats",
+        ),
+        (
+            Score(parts=[Part(name="Bad", notes=[NoteEvent(pitch=60, start_beat=0, dur_beats=1, velocity=0)])]),
+            "velocity",
+        ),
+        (Score(parts=[Part(name="Bad", program=128)]), "program"),
+    ],
+)
+def test_score_to_midi_file_rejects_invalid_input(tmp_path, score, message):
+    with pytest.raises(ValueError, match=message):
+        score_to_midi_file(score, str(tmp_path / "invalid.mid"))
