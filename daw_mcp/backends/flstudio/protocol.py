@@ -7,11 +7,11 @@ the agent-facing command layer and a future user-installed Image-Line script.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import Enum
 from typing import Any
 
 
-class Capability(StrEnum):
+class Capability(str, Enum):
     MIDI_EXPORT = "midi_export"
     PIANO_ROLL_SCRIPT = "piano_roll_script"
     CONTROLLER_SCRIPT = "controller_script"
@@ -25,7 +25,7 @@ class Capability(StrEnum):
             raise ValueError(f"Unknown FL Studio capability: {value!r}") from exc
 
 
-class OperationStatus(StrEnum):
+class OperationStatus(str, Enum):
     PREVIEW = "preview"
     APPLIED = "applied"
     REJECTED = "rejected"

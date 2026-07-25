@@ -6,7 +6,7 @@ import json
 import math
 import re
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import Enum
 from typing import Any
 
 from daw_mcp.backends.flstudio.protocol import TargetRef
@@ -16,7 +16,7 @@ MAX_JSON_BYTES = 256 * 1024
 _IDENTITY_RE = re.compile(r"^[A-Za-z0-9_.:/-]{1,128}$")
 
 
-class NoteOperationKind(StrEnum):
+class NoteOperationKind(str, Enum):
     CREATE = "create"
     MODIFY = "modify"
     DELETE = "delete"
