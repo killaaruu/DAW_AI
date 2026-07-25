@@ -84,6 +84,7 @@ GitHub's native closing keywords close linked issues when the PR is merged into 
 ## References
 
 - Research: docs/RESEARCH_FL_STUDIO_INTEGRATION_2026-07-25.md
+- Transport ADR: docs/FL_STUDIO_TRANSPORT_ADR.md
 - Product spec: docs/REAPER_FIRST_PRODUCT_SPEC.md
 - Release audit: docs/RELEASE_AND_DESIGN_AUDIT.md
 - Image-Line MIDI scripting: https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/midi_scripting.htm
