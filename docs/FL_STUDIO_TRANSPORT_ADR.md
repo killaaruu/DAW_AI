@@ -26,10 +26,16 @@ silently mutate a user's project.
 ## Decision
 
 For the first live prototype, keep MIDI export/import as the reliable fallback
-and prototype either MIDI/SysEx or a file-drop command envelope. The choice
-between those two remains a live-test decision. Do not implement or advertise
+and prototype either MIDI/SysEx or the bounded file-drop command envelope in
+`daw_mcp.backends.flstudio.filedrop`. The choice between those two remains a
+live-test decision. Do not implement or advertise
 TCP/Unix IPC until a disposable-project test proves that the target FL Studio
 version can host and safely lifecycle that transport.
+
+The file-drop module is framing only: it writes one approved command to a
+same-directory temporary file and atomically renames it, refuses overwrites,
+and maps a missing acknowledgement to `unknown`. It does not poll FL Studio
+or claim that a user script has consumed the file.
 
 The current controller protocol is deliberately health-only. Every future
 mutation must use a versioned command, bounded payload, operation id, explicit
