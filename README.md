@@ -311,9 +311,9 @@ practical benefit with zero protocol risk.
 official API research, MIDI validation, and offline tests are now in place.
 The implementation is deliberately incremental: standard MIDI is the current
 fallback; Piano Roll scripting, controller scripting, local transport, and
-live QA are tracked in `docs/FL_STUDIO_IMPLEMENTATION_PLAN.md`. PyFLP remains
-best-effort offline inspection/editing only and is not the live integration
-protocol.
+live QA are tracked in `docs/FL_STUDIO_IMPLEMENTATION_PLAN.md`. FLP binary
+parsing/editing is intentionally outside the production path; MIDI and
+official user scripts are the supported integration boundary.
 
 **Phase 8** — the project's own chat app (`chat_app/`), so you don't need
 Claude Code/Desktop/Codex/OpenCode to use this at all. Backend

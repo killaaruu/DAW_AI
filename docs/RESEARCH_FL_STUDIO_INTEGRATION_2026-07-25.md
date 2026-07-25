@@ -76,24 +76,18 @@ robust, transparent fallback even when live scripting is unavailable.
 Official reference:
 https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/automation_midiimport.htm
 
-## Unofficial/offline project-file tooling
+## Unofficial/offline project-file tooling: rejected for production
 
-PyFLP is an unofficial GPLv3 Python parser/editor for `.flp` and preset files.
-Its current documentation lists project settings, arrangements, channels,
-patterns/notes, mixer, automation and selected native/VST features, and advises
-backing up and opening the modified project in FL Studio to verify it. FLP is
-not an official public interchange format, and feature coverage/version
-compatibility must be treated as best-effort.
+Unofficial FLP parser/editor dependencies are intentionally excluded from the
+production package. FLP is not an official public interchange format, and a
+project-file dependency would add version-compatibility, destructive-editing,
+third-party-license and content-rights risk without improving the supported
+MIDI/Piano Roll path. We therefore do not parse, synthesize or rewrite FLP
+binary data in the current product boundary.
 
-References:
+Official FLP overview:
 
-- https://pyflp.readthedocs.io/en/latest/
-- https://pyflp.readthedocs.io/en/latest/reference/project.html
-- Official FLP overview: https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/fformats_open_flp.htm
-
-Recommended use: read-only project inspection, metadata/sample-path reports,
-and carefully scoped offline transformations on a copied project. Do not make
-raw FLP byte editing or PyFLP save the foundation of live production changes.
+- https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/fformats_open_flp.htm
 
 ## Proposed DAW_AI capability matrix
 
@@ -107,7 +101,7 @@ raw FLP byte editing or PyFLP save the foundation of live production changes.
 | Plugin inventory and semantic controls | Script-side enumeration + adapter profiles | Later; never assume VST parameter semantics |
 | Full FX-chain state snapshots | No verified official equivalent | Reject for v1; retain REAPER-only feature |
 | Render/export | Possible via UI/controller commands, not yet verified as a reliable headless API | Manual export first; automate only after tests |
-| Full project creation from outside FL | MIDI import or PyFLP copy/template | Use templates + MIDI; avoid general FLP synthesis |
+| Full project creation from outside FL | MIDI import or user-owned FL templates | Use templates + MIDI; avoid general FLP synthesis |
 | Mobile/control surface | FL Studio Remote scripts | Optional companion, not core bridge |
 
 ## Recommended architecture
@@ -216,4 +210,3 @@ full opaque plugin-chain snapshot parity with REAPER.
 - Image-Line FL Studio Remote scripting: https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/fl_studio_remote_scripting_api.htm
 - Image-Line MIDI import: https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/automation_midiimport.htm
 - Image-Line Terms of Use: https://www.image-line.com/image-line-software-eula/
-- PyFLP documentation: https://pyflp.readthedocs.io/en/latest/
