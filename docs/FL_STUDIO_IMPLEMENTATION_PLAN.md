@@ -1,6 +1,6 @@
 # DAW_AI development roadmap: FL Studio backend
 
-Status: planning baseline
+Status: implementation in progress
 Target branch: dev
 Parent epic: #5
 Checked: 2026-07-25
@@ -16,7 +16,7 @@ FL Studio is a secondary, local-first backend. The first shippable path is stand
 2. Offline composition: #12, #13
    - Deterministic MIDI fallback and bounded versioned Piano Roll command schema.
 3. User-facing Piano Roll adapter: #14
-   - Explicit installation/consent, target confirmation, backup/new-copy workflow.
+   - Preview and explicit-consent script installation are implemented; live target confirmation and backup/new-copy QA remain.
 4. Read-only live surface: #15
    - Controller script health, project-load/refresh status and current-target diagnostics.
 5. Transport decision and bridge: #16, then #17

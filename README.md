@@ -85,6 +85,15 @@ composition-only session — `claude mcp add daw --env DAW_MCP_PROFILE=core,comp
 Unset or `full` registers everything (the default). See "Token economy"
 below.
 
+**FL Studio backend:** set `DAW_MCP_BACKEND=flstudio` in the MCP server
+environment. This currently exposes the verified MIDI/Piano Roll foundation
+and returns explicit unsupported errors for REAPER-only operations. Use
+`backend_status` first, then preview with `prepare_flstudio_piano_roll_script`
+or install the generated script with
+`install_flstudio_piano_roll_script(..., approved=true)` after reviewing the
+target and notes. FL Studio itself must be installed and licensed separately;
+live script consumption is an explicit opt-in verification step.
+
 ### 4. Verify
 
 Ask any connected agent to call the `ping` tool. Expect: `"pong from daw-mcp"`.

@@ -39,9 +39,11 @@ from daw_mcp.compose import bassline, drums, ir, midi_export
 from daw_mcp.plugins import articulations
 from daw_mcp.plugins import catalog as plugin_catalog
 from daw_mcp.plugins import knowledge as plugin_knowledge
+from daw_mcp.backends.flstudio.installer import install_piano_roll_script
+from daw_mcp.backends.flstudio.piano_roll import PianoRollCommand, render_piano_roll_script
 
 if TYPE_CHECKING:
-    from daw_mcp.backends.reaper.backend import ReaperBackend
+    from daw_mcp.backends.base import DawBackend
 
 # Cached inventory of installed plugins (see README/plan Ядро D) — gitignored
 # since it's machine-specific. Scanning REAPER's full plugin list is slow
@@ -59,7 +61,8 @@ _CHAIN_STORE_PATH = os.path.join(_DATA_DIR, "chain_snapshots.json")
 mcp = FastMCP(
     name="daw-mcp",
     instructions=(
-        "Tools for acting as a music producer/songwriter inside REAPER: "
+        "Tools for acting as a music producer/songwriter inside REAPER or "
+        "the capability-gated FL Studio backend: "
         "create/configure a project, add tracks, load plugins, set plugin "
         "params, compose chord progressions/basslines/drum patterns from "
         "music-theory intent (key/mode/roman numerals/genre pattern), "
@@ -134,15 +137,33 @@ def _note_events_from_dicts(notes: list[dict[str, Any]]) -> list[cmd.NoteEvent]:
 
 # Lazily constructed so importing this module (e.g. for tests) never touches
 # reapy/REAPER.
-_backend: ReaperBackend | None = None
+_ALL_BACKENDS = {"reaper", "flstudio"}
 
 
-def _get_backend() -> ReaperBackend:
+def _resolve_backend_name() -> str:
+    name = os.environ.get("DAW_MCP_BACKEND", "reaper").strip().lower()
+    if name not in _ALL_BACKENDS:
+        raise ValueError(
+            f"Unknown DAW_MCP_BACKEND {name!r}. Valid: {sorted(_ALL_BACKENDS)}"
+        )
+    return name
+
+
+_ACTIVE_BACKEND = _resolve_backend_name()
+_backend: DawBackend | Any | None = None
+
+
+def _get_backend() -> Any:
     global _backend
     if _backend is None:
-        from daw_mcp.backends.reaper.backend import ReaperBackend  # lazy: see note above
+        if _ACTIVE_BACKEND == "flstudio":
+            from daw_mcp.backends.flstudio.backend import FLStudioBackend
 
-        _backend = ReaperBackend()
+            _backend = FLStudioBackend()
+        else:
+            from daw_mcp.backends.reaper.backend import ReaperBackend  # lazy: see note above
+
+            _backend = ReaperBackend()
     return _backend
 
 
@@ -163,6 +184,79 @@ def list_active_profiles() -> dict[str, Any]:
     it with a wider DAW_MCP_PROFILE to get them.
     """
     return {"active": sorted(_ACTIVE_PROFILES), "available": sorted(_ALL_PROFILES)}
+
+
+@_tool("core")
+def backend_status() -> dict[str, Any]:
+    """Return the selected backend and only its verified capabilities."""
+    result: dict[str, Any] = {"backend": _ACTIVE_BACKEND}
+    backend = _get_backend()
+    if hasattr(backend, "capabilities"):
+        result["capabilities"] = sorted(capability.value for capability in backend.capabilities())
+    else:
+        result["capabilities"] = ["reaper"]
+    return result
+
+
+def _flstudio_piano_roll_command(
+    operation_id: str,
+    target_identity: str,
+    notes: list[dict[str, Any]],
+) -> PianoRollCommand:
+    """Build the bounded create-note command shared by preview and install."""
+    return PianoRollCommand.from_dict(
+        {
+            "operation_id": operation_id,
+            "target": {"kind": "piano_roll", "identity": target_identity},
+            "operations": [
+                {
+                    "kind": "create",
+                    "pitch": note["pitch"],
+                    "time": note["time"],
+                    "length": note["length"],
+                    "velocity": note.get("velocity", 0.8),
+                }
+                for note in notes
+            ],
+        }
+    )
+
+
+@_tool("compose")
+def prepare_flstudio_piano_roll_script(
+    operation_id: str,
+    target_identity: str,
+    notes: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Preview a fixed create-note Piano Roll script for FL Studio.
+
+    Notes use Piano Roll ticks: ``pitch`` 0..127, non-negative ``time``,
+    positive ``length``, and optional velocity 0..1. This tool never writes
+    files or touches FL Studio.
+    """
+    command = _flstudio_piano_roll_command(operation_id, target_identity, notes)
+    return {"command": command.to_dict(), "script": render_piano_roll_script(command)}
+
+
+@_tool("core")
+def install_flstudio_piano_roll_script(
+    operation_id: str,
+    target_identity: str,
+    notes: list[dict[str, Any]],
+    destination_dir: str,
+    approved: bool = False,
+    overwrite: bool = False,
+) -> dict[str, Any]:
+    """Install a generated FL Studio Piano Roll script after explicit approval."""
+    command = _flstudio_piano_roll_command(operation_id, target_identity, notes)
+    script = render_piano_roll_script(command)
+    target = install_piano_roll_script(
+        script,
+        destination_dir,
+        approved=approved,
+        overwrite=overwrite,
+    )
+    return {"path": str(target), "operation_id": operation_id, "target": target_identity}
 
 
 @_tool("core")
