@@ -151,6 +151,8 @@ def render_piano_roll_script(command: PianoRollCommand) -> str:
 import flpianoroll as flp
 
 COMMAND = json.loads({payload})
+TARGET_IDENTITY = COMMAND["target"]["identity"]
+OPERATION_ID = COMMAND["operation_id"]
 
 
 def apply(form=None):
@@ -161,5 +163,9 @@ def apply(form=None):
         note.length = operation["length"]
         note.velocity = operation.get("velocity", 0.8)
         flp.score.addNote(note)
-    flp.Utils.ShowMessage("DAW_AI applied {{}} note(s)".format(len(COMMAND["operations"])))
+    flp.Utils.ShowMessage(
+        "DAW_AI applied {{}} note(s) to {{}} ({{}})".format(
+            len(COMMAND["operations"]), TARGET_IDENTITY, OPERATION_ID
+        )
+    )
 '''

@@ -24,7 +24,7 @@ FL Studio is a secondary, local-first backend. The first shippable path is stand
 6. Plugin controls: #18
    - Only verified parameter access with per-plugin adapters; no opaque state parity.
 7. QA and support matrix: #19
-   - Offline fakes first; opt-in Windows live tests against a disposable project.
+   - Offline fakes first; opt-in Windows live tests against a disposable project (see `docs/FL_STUDIO_LIVE_QA.md`).
 8. CI and repository workflow: #20, #21
    - CI on main/dev, coverage gate, diff/docs checks, issue/PR templates, least privilege.
 9. Documentation and release gate: #22, #24

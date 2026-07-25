@@ -98,6 +98,8 @@ def test_script_renderer_emits_fixed_api_calls_and_only_data_payload():
     assert "import flpianoroll as flp" in script
     assert "flp.score.addNote(note)" in script
     assert '"operation_id": "op-1"' in script
+    assert "TARGET_IDENTITY" in script
+    assert "OPERATION_ID" in script
     assert "exec(" not in script
     assert "eval(" not in script
 
