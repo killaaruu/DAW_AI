@@ -9,7 +9,6 @@ dependencies = [
     "python-reapy>=0.10.0",
     "music21>=9.1.0",
     "mido>=1.3.0",
-    "pyflp>=2.1.0",
 ]
 
 [project.optional-dependencies]

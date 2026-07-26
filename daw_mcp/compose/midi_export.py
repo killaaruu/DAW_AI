@@ -8,6 +8,8 @@ directly (see backends/reaper/backend.py::write_notes).
 
 from __future__ import annotations
 
+import math
+
 from mido import MetaMessage, MidiFile, MidiTrack, Message, bpm2tempo
 
 from daw_mcp.compose.ir import Score
@@ -22,7 +24,32 @@ def _beats_to_ticks(beats: float, ppq: int) -> int:
     return round(beats * ppq)
 
 
+def validate_score(score: Score) -> None:
+    """Reject invalid MIDI-domain values before touching the output path."""
+    if not math.isfinite(score.bpm) or score.bpm <= 0:
+        raise ValueError("bpm must be a finite positive number")
+    numerator, denominator = score.time_signature
+    if numerator <= 0 or denominator <= 0 or denominator & (denominator - 1):
+        raise ValueError("time signature must have positive numerator and power-of-two denominator")
+    if score.ppq <= 0:
+        raise ValueError("ppq must be positive")
+
+    for part in score.parts:
+        if not 0 <= part.program <= 127:
+            raise ValueError("program must be between 0 and 127")
+        for note in part.notes:
+            if not 0 <= note.pitch <= 127:
+                raise ValueError("pitch must be between 0 and 127")
+            if not math.isfinite(note.start_beat) or note.start_beat < 0:
+                raise ValueError("start_beat must be a finite non-negative number")
+            if not math.isfinite(note.dur_beats) or note.dur_beats <= 0:
+                raise ValueError("dur_beats must be a finite positive number")
+            if not 1 <= note.velocity <= 127:
+                raise ValueError("velocity must be between 1 and 127")
+
+
 def score_to_midi_file(score: Score, path: str) -> None:
+    validate_score(score)
     midi_file = MidiFile(ticks_per_beat=score.ppq)
 
     tempo_track = MidiTrack()

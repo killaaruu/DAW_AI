@@ -5,11 +5,13 @@ inside a real DAW — compose (chords/progressions/basslines/drums), control
 arbitrary VST/AU plugins semantically (EQ, synths, reverb, drum samplers),
 snapshot/restore full plugin chains, and render — all from a chat.
 
-Primary target: **REAPER** (near-total ReaScript coverage). **FL Studio** is
-supported best-effort: offline `.flp` project generation, plus live
-transport/mixer control (FL Studio's external API is a controller-scripting
-sandbox and cannot drive plugins/notes live — see the plan doc for the full
-reality check).
+Primary target: **REAPER** (near-total ReaScript coverage). **FL Studio** is a
+secondary, local-first target: standard MIDI export/import is the reliable
+fallback, and the new official Piano Roll/controller-script adapters are being
+implemented behind explicit capability gates. Live FL Studio behavior is never
+claimed without a versioned disposable-project smoke test. See
+`docs/FL_STUDIO_IMPLEMENTATION_PLAN.md` and the integration research for the
+legal and technical boundary.
 
 Full architecture and phased build plan:
 `/home/k1lla/.claude/plans/logical-crunching-minsky.md`
@@ -82,6 +84,15 @@ server's environment (e.g. `DAW_MCP_PROFILE=core,compose` for a
 composition-only session — `claude mcp add daw --env DAW_MCP_PROFILE=core,compose -- ...`).
 Unset or `full` registers everything (the default). See "Token economy"
 below.
+
+**FL Studio backend:** set `DAW_MCP_BACKEND=flstudio` in the MCP server
+environment. This currently exposes the verified MIDI/Piano Roll foundation
+and returns explicit unsupported errors for REAPER-only operations. Use
+`backend_status` first, then preview with `prepare_flstudio_piano_roll_script`
+or install the generated script with
+`install_flstudio_piano_roll_script(..., approved=true)` after reviewing the
+target and notes. FL Studio itself must be installed and licensed separately;
+live script consumption is an explicit opt-in verification step.
 
 ### 4. Verify
 
@@ -305,16 +316,13 @@ practical benefit with zero protocol risk.
 98 tests total, all passing. See README's "Setup" for how to set
 `DAW_MCP_PROFILE` when registering the server with an agent.
 
-**Phase 7 (FL Studio) — deferred.** Investigated `PyFLP` (2.2.1, latest)
-hands-on: it's read/edit-existing-values only — inserting new notes,
-channels, or patterns has been an open roadmap item since v2.0.0a4 and was
-never shipped (confirmed by reading `Pattern.notes`, a getter-only
-iterator with no add/insert method, and by the project's own CHANGELOG).
-Flapi, the live MIDI-Controller-Scripting bridge, has been unmaintained
-since April 2024. Rather than gamble on hand-rolled `.flp` byte-hacking
-(real risk: silent file corruption, unverifiable without a live FL Studio
-install) or build on an abandoned bridge, FL Studio support is deferred —
-revisit if `PyFLP` ships write support or a better tool appears.
+**Phase 7 (FL Studio foundation)** — the capability-bounded backend seam,
+official API research, MIDI validation, and offline tests are now in place.
+The implementation is deliberately incremental: standard MIDI is the current
+fallback; Piano Roll scripting, controller scripting, local transport, and
+live QA are tracked in `docs/FL_STUDIO_IMPLEMENTATION_PLAN.md`. FLP binary
+parsing/editing is intentionally outside the production path; MIDI and
+official user scripts are the supported integration boundary.
 
 **Phase 8** — the project's own chat app (`chat_app/`), so you don't need
 Claude Code/Desktop/Codex/OpenCode to use this at all. Backend
@@ -361,6 +369,6 @@ conversations run through it yet), but not a guess.
 (`anthropic[mcp]`, `fastapi`, `uvicorn`) — kept optional so agent-only users
 of `daw-mcp` don't need them. 103 tests total.
 
-This was the last planned phase (Ф7/FL Studio is deferred — see above). See
-the plan doc for the full history and the running list of
+FL Studio work is now active but still capability-gated — see the roadmap for
+the full history and the running list of
 VERIFY-ON-FIRST-LIVE-RUN items across every phase.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "FL Studio Development"
+  short_description: "Build and test DAW_AI FL Studio integrations safely"
+  default_prompt: "Use $flstudio-dev to implement or validate a DAW_AI FL Studio backend change with official scripting boundaries, offline tests, and live-test safety."
