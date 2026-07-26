@@ -11,5 +11,6 @@ version notes and record the date in the project research document.
 - Image-Line Terms of Use: https://www.image-line.com/image-line-software-eula/
 
 The official APIs are in-process/user-script surfaces, not blanket permission
-to rehost FL Studio or provide it as a service. PyFLP is unofficial and should
-remain a best-effort offline tool with backup/open-in-FL verification.
+to rehost FL Studio or provide it as a service. DAW_AI intentionally does not
+parse or edit `.flp` project files; project mutations must stay behind an
+official user-selected script surface and explicit approval.
