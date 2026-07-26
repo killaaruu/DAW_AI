@@ -36,6 +36,8 @@ third-party confidential material, or irreplaceable plugin state.
 6. In FL Studio MIDI Settings, select the generated `DAW_AI FL Studio
    Controller (user)` script. Confirm the Script output shows `init ok` and
    the hint reports the FL Studio version. This is the read-only health check.
+   Keep the controller folder path; it is the command directory for the opt-in
+   smoke test below.
 7. Call `prepare_flstudio_piano_roll_script` with a fresh operation id and a
    target identity such as `pattern:qa/channel:1`.
 8. Review the returned command and script. Install it only through
@@ -69,3 +71,18 @@ Record only metadata, not project/audio contents:
 - Do not expand to modify/delete notes, controller transport, mixer, plugins,
   render, or auto-save until this create-note test is repeatable on the target
   FL Studio version.
+
+## Automated opt-in health smoke test
+
+With FL Studio open and the user controller selected in MIDI Settings, run:
+
+```powershell
+$env:DAW_MCP_FL_LIVE = "1"
+$env:DAW_MCP_FL_COMMAND_DIR = "C:\Users\<you>\Documents\Image-Line\FL Studio\Settings\Hardware\DAW_AI"
+uv run --project . --extra dev pytest tests/test_live_flstudio.py -v -s
+```
+
+The test writes one uniquely named health command, waits up to
+`DAW_MCP_FL_TIMEOUT` seconds (default 10), verifies the applied ack, and
+removes only its own command/ack files. It does not open projects, add notes,
+save, render, or mutate FL Studio state.
