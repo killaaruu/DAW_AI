@@ -274,7 +274,7 @@ def install_flstudio_controller_script(
 ) -> dict[str, Any]:
     """Install the fixed read-only controller health script after approval."""
     target = install_controller_script(
-        render_controller_health_script(),
+        render_controller_health_script(destination_dir),
         destination_dir,
         approved=approved,
         overwrite=overwrite,

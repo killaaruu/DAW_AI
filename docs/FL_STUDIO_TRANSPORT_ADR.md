@@ -34,8 +34,9 @@ version can host and safely lifecycle that transport.
 
 The file-drop module is framing only: it writes one approved command to a
 same-directory temporary file and atomically renames it, refuses overwrites,
-and maps a missing acknowledgement to `unknown`. It does not poll FL Studio
-or claim that a user script has consumed the file.
+and maps a missing acknowledgement to `unknown`. The optional fixed health
+controller is the only current consumer; it polls that fixed directory from
+FL Studio's `OnIdle` callback and accepts `health` only.
 
 The current controller protocol is deliberately health-only. Every future
 mutation must use a versioned command, bounded payload, operation id, explicit
