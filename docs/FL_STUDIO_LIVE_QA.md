@@ -25,15 +25,26 @@ third-party confidential material, or irreplaceable plugin state.
    ```
 
 4. Call `backend_status` and record its JSON response.
-5. Call `prepare_flstudio_piano_roll_script` with a fresh operation id and a
+5. Call `prepare_flstudio_controller_script`, review that it is read-only,
+   and install it with `install_flstudio_controller_script` using explicit
+   approval into the FL Studio MIDI script folder:
+
+   ```text
+   Documents\\Image-Line\\FL Studio\\Settings\\Hardware\\DAW_AI
+   ```
+
+6. In FL Studio MIDI Settings, select the generated `DAW_AI FL Studio
+   Controller (user)` script. Confirm the Script output shows `init ok` and
+   the hint reports the FL Studio version. This is the read-only health check.
+7. Call `prepare_flstudio_piano_roll_script` with a fresh operation id and a
    target identity such as `pattern:qa/channel:1`.
-6. Review the returned command and script. Install it only through
+8. Review the returned command and script. Install it only through
    `install_flstudio_piano_roll_script` with explicit approval and the actual
    user Piano Roll scripts directory.
-7. In FL Studio, run the installed script against the selected Piano Roll.
-8. Confirm that the expected notes appear and that the dialog shows the target
+9. In FL Studio, run the installed script against the selected Piano Roll.
+10. Confirm that the expected notes appear and that the dialog shows the target
    identity and operation id.
-9. Save a new copy of the disposable project; do not overwrite the original.
+11. Save a new copy of the disposable project; do not overwrite the original.
 
 ## Evidence to record
 

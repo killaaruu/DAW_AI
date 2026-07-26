@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 DEFAULT_SCRIPT_NAME = "DAW_AI Apply Notes.pyscript"
+DEFAULT_CONTROLLER_FILENAME = "device_DAW_AI.py"
 MAX_SCRIPT_BYTES = 256 * 1024
 
 
@@ -51,6 +52,30 @@ def install_piano_roll_script(
     directory = Path(destination_dir)
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / DEFAULT_SCRIPT_NAME
+    if target.exists() and not overwrite:
+        raise FileExistsError(f"script already exists: {target}")
+    target.write_text(content, encoding="utf-8", newline="\n")
+    return target
+
+
+def install_controller_script(
+    content: str,
+    destination_dir: str | Path,
+    *,
+    approved: bool,
+    overwrite: bool = False,
+) -> Path:
+    """Install the fixed health controller script after explicit approval."""
+    if not approved:
+        raise PermissionError("controller script installation must be approved")
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("script content must be a non-empty string")
+    if len(content.encode("utf-8")) > MAX_SCRIPT_BYTES:
+        raise ValueError(f"script size exceeds {MAX_SCRIPT_BYTES} bytes")
+
+    directory = Path(destination_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / DEFAULT_CONTROLLER_FILENAME
     if target.exists() and not overwrite:
         raise FileExistsError(f"script already exists: {target}")
     target.write_text(content, encoding="utf-8", newline="\n")

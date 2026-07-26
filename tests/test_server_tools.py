@@ -329,6 +329,21 @@ def test_flstudio_piano_roll_preview_and_explicit_install(tmp_path):
     assert "DAW_AI Apply Notes.pyscript" in result["path"]
 
 
+def test_flstudio_controller_health_preview_and_explicit_install(tmp_path):
+    preview = server_module.prepare_flstudio_controller_script()
+    assert preview["read_only"] is True
+    assert "def OnInit()" in preview["script"]
+
+    with pytest.raises(PermissionError, match="approved"):
+        server_module.install_flstudio_controller_script(str(tmp_path))
+
+    result = server_module.install_flstudio_controller_script(
+        str(tmp_path), approved=True
+    )
+    assert result["read_only"] is True
+    assert result["path"].endswith("device_DAW_AI.py")
+
+
 def test_restore_plugin_snapshot(fake_backend, tmp_path):
     import daw_mcp.server as sm
     store_path = str(tmp_path / "chains.json")

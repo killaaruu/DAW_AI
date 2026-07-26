@@ -39,7 +39,8 @@ from daw_mcp.compose import bassline, drums, ir, midi_export
 from daw_mcp.plugins import articulations
 from daw_mcp.plugins import catalog as plugin_catalog
 from daw_mcp.plugins import knowledge as plugin_knowledge
-from daw_mcp.backends.flstudio.installer import install_piano_roll_script
+from daw_mcp.backends.flstudio.controller_script import render_controller_health_script
+from daw_mcp.backends.flstudio.installer import install_controller_script, install_piano_roll_script
 from daw_mcp.backends.flstudio.piano_roll import PianoRollCommand, render_piano_roll_script
 
 if TYPE_CHECKING:
@@ -257,6 +258,28 @@ def install_flstudio_piano_roll_script(
         overwrite=overwrite,
     )
     return {"path": str(target), "operation_id": operation_id, "target": target_identity}
+
+
+@_tool("core")
+def prepare_flstudio_controller_script() -> dict[str, Any]:
+    """Preview the fixed read-only FL Studio MIDI controller health script."""
+    return {"script": render_controller_health_script(), "read_only": True}
+
+
+@_tool("core")
+def install_flstudio_controller_script(
+    destination_dir: str,
+    approved: bool = False,
+    overwrite: bool = False,
+) -> dict[str, Any]:
+    """Install the fixed read-only controller health script after approval."""
+    target = install_controller_script(
+        render_controller_health_script(),
+        destination_dir,
+        approved=approved,
+        overwrite=overwrite,
+    )
+    return {"path": str(target), "read_only": True}
 
 
 @_tool("core")

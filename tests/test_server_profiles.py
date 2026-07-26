@@ -35,13 +35,14 @@ def test_default_profile_registers_every_tool(monkeypatch):
     # One tool per profile group, spot-checked, plus the meta-tool itself.
     for expected in (
         "ping", "list_active_profiles", "backend_status", "install_flstudio_piano_roll_script",
+        "prepare_flstudio_controller_script", "install_flstudio_controller_script",
         "create_project", "set_plugin_param_target",
         "compose_progression", "write_notes_with_articulation",
         "refresh_plugin_catalog", "suggest_plugin_for_role",
         "save_plugin_snapshot", "restore_chain_snapshot",
     ):
         assert expected in names
-    assert len(names) == 29  # DSL tools plus profile/backend/FL helper tools
+    assert len(names) == 31  # DSL tools plus profile/backend/FL helper tools
 
 
 def test_full_and_all_are_synonyms_for_default(monkeypatch):
@@ -58,6 +59,7 @@ def test_core_only_profile_excludes_other_groups(monkeypatch):
     assert "create_project" in names
     assert "list_active_profiles" in names
     assert "install_flstudio_piano_roll_script" in names
+    assert "install_flstudio_controller_script" in names
     assert "compose_progression" not in names
     assert "refresh_plugin_catalog" not in names
     assert "save_plugin_snapshot" not in names
