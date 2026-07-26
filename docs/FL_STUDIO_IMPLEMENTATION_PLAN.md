@@ -3,7 +3,73 @@
 Status: implementation in progress
 Target branch: dev
 Parent epic: #5
-Checked: 2026-07-25
+Checked: 2026-07-26
+
+## Current implementation status
+
+The offline foundation is implemented, but the FL Studio roadmap is not
+complete. The product is ready for a constrained user-installed integration:
+MIDI fallback, Piano Roll script preview/installation, and read-only controller
+health. The following items remain deliberately gated until a real licensed FL
+Studio installation is available:
+
+| Area | Current state | What remains |
+| --- | --- | --- |
+| Contract and result semantics | Implemented and covered offline | Confirm target/version evidence in live QA |
+| MIDI fallback | Existing deterministic path | Import smoke test and support-matrix entry |
+| Piano Roll | Bounded create-note script and explicit installer | Disposable-project note creation, target confirmation, save-copy evidence |
+| Controller health | Fixed read-only health script and local ack framing | Confirm callbacks, version output, folder permissions and duplicate handling in FL |
+| Command transport | Provisional file-drop prototype | Decide file-drop vs MIDI/SysEx after live timing/reliability evidence; no TCP claim |
+| Mutations | Not implemented by design | Add only allowlisted operations after health/transport gates pass |
+| Plugin controls | Not implemented | Build per-plugin profiles only after verified parameter behavior |
+| CI and offline QA | Implemented | Keep live jobs opt-in and never required for ordinary CI |
+| Legal/release docs | Implemented as a boundary/checklist | Re-review before commercial distribution and record product/version scope |
+
+## Next execution sequence after FL Studio installation
+
+Run these in order against a disposable project and record FL Studio version,
+edition, OS, script version, transport, and result. A failed or timed-out step
+blocks every dependent mutation step and is recorded as `unknown`, never as
+success.
+
+1. **Installation and script discovery** — install only the generated
+   user-scoped controller script, select it in MIDI Settings, confirm `OnInit`,
+   `OnIdle`, version reporting, and clean de-initialization.
+2. **Health and file-drop evidence** — run the opt-in health smoke test; check
+   atomic command pickup, bounded ack size, malformed-command rejection,
+   duplicate operation behavior, stale-file cleanup, and folder permission
+   failures.
+3. **Piano Roll create-note proof** — open a disposable project, select the
+   intended Piano Roll target, run one create-note command, verify pitch/time/
+   duration/velocity, save a new copy, and capture the target identity shown by
+   the script. Do not test delete/modify yet.
+4. **MIDI fallback proof** — export a deterministic MIDI fixture, import it
+   manually into FL Studio, verify tempo/time signature, drums, bass, melody,
+   articulation/control events, and document any version-specific differences.
+5. **Transport decision** — compare file-drop latency/reliability with the
+   practical MIDI/SysEx path on the target machine. Keep file-drop provisional
+   until duplicate, interruption, timeout, and restart behavior are evidenced.
+6. **Read-only diagnostics** — only after health passes, add project-load,
+   refresh, target summary, transport state, and connection diagnostics. These
+   must remain non-mutating and independently capability-gated.
+7. **Allowlisted mutations** — implement one operation at a time: play/stop,
+   tempo, channel naming/mute/select, playlist naming/mute, then save-copy.
+   Each needs preview/approval, stale-target checks, timeout-to-unknown tests,
+   and a disposable-project live log.
+8. **Plugin adapters** — inventory one explicitly supported plugin, validate
+   parameter identity and ranges, add a profile and best-effort result, and
+   reject opaque state parity. Do not generalize from parameter indexes.
+9. **Support matrix and release gate** — record tested FL Studio versions and
+   editions, Windows version, supported operations, known failures, legal
+   boundaries, and the exact fallback behavior for unsupported features.
+
+## Definition of done for the FL Studio roadmap
+
+The roadmap is complete only when the constrained offline foundation, live
+health/Piano Roll/MIDI evidence, transport decision, required mutation and
+plugin gates, support matrix, release checklist, and CI/documentation checks
+all have recorded evidence. Installing FL Studio alone does not make an
+unverified capability available.
 
 ## Product decision
 
